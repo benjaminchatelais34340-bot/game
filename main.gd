@@ -795,7 +795,6 @@ func effet_onde_couleur(centre, rayon, couleur):
 		anneau.scale = Vector2(0.08, 0.08)
 		var duree = 0.55 + i * 0.08
 		var delai = i * 0.08
-		tween.tween_property(anneau, "scale", Vector2.ONE, duree)
 		tween.tween_property(anneau, "scale", Vector2.ONE, duree).set_delay(delai)
 		tween.tween_property(anneau, "modulate:a", 0.0, duree).set_delay(delai)
 	var flash = creer_anneau(onde, 38.0, Color(1, 1, 1, 0.9), 8.0)
@@ -1161,7 +1160,7 @@ func nom_du_parc(niveau):
 		"La lisiere brumeuse",
 		"Le vieux verger",
 		"La clairiere abandonnee",
-        "Le sanctuaire des racines"
+		"Le sanctuaire des racines"
 	]
 	if niveau >= 1 and niveau <= noms.size():
 		return noms[niveau - 1]
@@ -1209,7 +1208,7 @@ func _on_bouton_suivant(nouveau_niveau: int):
 	Game.cle_trouvee = false
 	get_tree().paused = false
 	get_tree().call_deferred("reload_current_scene")
-	
+
 func creer_labels():
 	var layer = CanvasLayer.new()
 	layer.layer = 5
@@ -1301,7 +1300,7 @@ func _on_retour_menu():
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	get_tree().call_deferred("reload_current_scene")
-	
+
 func creer_coffre(joueur):
 	var pos = position_libre(joueur)
 	positions_obstacles.append(pos)
@@ -1314,7 +1313,6 @@ func creer_coffre(joueur):
 	shape.shape = rect
 	coffre.add_child(shape)
 	rect_poly(coffre, Vector2(0, 4), Vector2(48, 28), Color(0.35, 0.20, 0.08))
-	rect_poly(coffre, Vector2(0, -10), Vector2(48, 12), Color(0.45, 0.28, 0.12))
 	rect_poly(coffre, Vector2(0, 0), Vector2(8, 10), Color(1, 0.85, 0.2))
 	coffre.body_entered.connect(_on_coffre_ouvert.bind(coffre))
 	add_child(coffre)
