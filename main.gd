@@ -49,6 +49,7 @@ var materiel_eau_principal: ShaderMaterial
 var texture_blanc_principale: Texture2D
 var transition_en_cours = false
 var icone_cle: Node2D
+var cle_en_animation = false
 
 func _ready():
 	add_to_group("main")
@@ -66,6 +67,7 @@ func _ready():
 	creer_mares(joueur)
 	creer_obstacles(joueur)
 	creer_decorations_theme()
+	creer_ambience_theme()
 	creer_coffre(joueur)
 	creer_objet("repulsion", joueur)
 	creer_objet("vie", joueur)
@@ -95,6 +97,7 @@ func _process(delta):
 	deplacer_nuages(delta)
 	animer_oiseaux(delta)
 	animer_decorations(delta)
+	animer_ambience(delta)
 	deplacer_pouvoirs(delta)
 	if is_instance_valid(portail):
 		if is_instance_valid(anneau1):
@@ -131,6 +134,9 @@ func _process(delta):
 		s.rotation = sin(temps * 2.0 + phase) * 0.16
 		var pulse = 1.0 + sin(temps * 4.0 + phase) * 0.05
 		s.scale = Vector2((1.0 + squash * 0.4) * pulse, (1.0 - squash * 0.4) * pulse)
+	for orbite in get_tree().get_nodes_in_group("pouvoirs_orbites"):
+		if is_instance_valid(orbite):
+			orbite.rotation = temps * 1.8 + float(orbite.get_meta("phase", 0.0))
 
 func deplacer_pouvoirs(delta):
 	for pouvoir in get_tree().get_nodes_in_group("pouvoirs_compagnon"):
@@ -217,8 +223,7 @@ func creer_anneau(parent, rayon, couleur, largeur):
 	parent.add_child(anneau)
 	return anneau
 
-func creer_visuel_objet(type):
-	var token = Node2D.new()
+func couleur_pouvoir(type: String) -> Color:
 	var couleur = Color.WHITE
 	match type:
 		"repulsion":
@@ -233,9 +238,18 @@ func creer_visuel_objet(type):
 			couleur = Color(0.3, 0.8, 1.0)
 		"compagnon":
 			couleur = Color(1.0, 0.65, 0.80)
+	return couleur.lerp(PixelArt.palette_theme(theme_index())["detail"], 0.35)
+
+func creer_visuel_objet(type):
+	var token = Node2D.new()
+	var theme = theme_index()
+	var palette = PixelArt.palette_theme(theme)
+	token.set_meta("type", type)
+	token.set_meta("theme", theme)
+	var couleur = couleur_pouvoir(type)
 	var halo = Polygon2D.new()
 	halo.polygon = forme_octogone(31.0)
-	halo.color = Color(couleur.r, couleur.g, couleur.b, 0.18)
+	halo.color = Color(palette["feuillage"][2].r, palette["feuillage"][2].g, palette["feuillage"][2].b, 0.24)
 	token.add_child(halo)
 	var fond = Polygon2D.new()
 	fond.polygon = forme_octogone(24.0)
@@ -246,7 +260,7 @@ func creer_visuel_objet(type):
 	var contour = Line2D.new()
 	contour.points = contour_points
 	contour.width = 4.0
-	contour.default_color = couleur
+	contour.default_color = palette["detail"]
 	token.add_child(contour)
 	match type:
 		"repulsion":
@@ -310,6 +324,15 @@ func creer_visuel_objet(type):
 			rect_poly(token, Vector2(-2, -8), Vector2(5, 7), couleur)
 			rect_poly(token, Vector2(5, -5), Vector2(5, 7), couleur)
 			rect_poly(token, Vector2(0, 5), Vector2(17, 10), couleur)
+	var orbite = Node2D.new()
+	orbite.name = "Orbite"
+	orbite.add_to_group("pouvoirs_orbites")
+	orbite.set_meta("phase", randf() * TAU)
+	token.add_child(orbite)
+	for i in 3:
+		var angle = float(i) * TAU / 3.0
+		var particule = rect_poly(orbite, Vector2(cos(angle) * 35.0, sin(angle) * 35.0), Vector2(5.0, 5.0), couleur.lerp(palette["detail"], 0.5))
+		particule.rotation = angle
 	rect_poly(token, Vector2(-14, -16), Vector2(6.0, 4.0), Color(1, 1, 1, 0.65))
 	return token
 
@@ -809,19 +832,92 @@ func creer_decorations_theme():
 	var theme = theme_index()
 	var choix = kinds[theme]
 	for i in 14:
-		var decoration = PixelArt.decoration_sprite(choix[i % choix.size()], theme)
+		var kind = choix[i % choix.size()]
+		var decoration = PixelArt.decoration_sprite(kind, theme)
 		decoration.position = position_aleatoire()
 		decoration.z_index = -2 if i % 3 == 0 else 1
 		add_child(decoration)
+		decoration.add_to_group("decorations_animees")
+		decoration.set_meta("kind", kind)
+		decoration.set_meta("phase", randf() * TAU)
+		decoration.set_meta("base_position", decoration.position)
+		decoration.set_meta("base_scale", decoration.scale)
 		if theme == 1 or theme == 4:
 			decoration.add_to_group("decorations_lumineuses")
-			decoration.set_meta("phase", randf() * TAU)
 
 func animer_decorations(_delta):
-	for decoration in get_tree().get_nodes_in_group("decorations_lumineuses"):
-		if is_instance_valid(decoration):
-			var phase = float(decoration.get_meta("phase", 0.0))
+	for decoration in get_tree().get_nodes_in_group("decorations_animees"):
+		if not is_instance_valid(decoration):
+			continue
+		var kind = str(decoration.get_meta("kind", "fleur"))
+		var phase = float(decoration.get_meta("phase", 0.0))
+		var base_position: Vector2 = decoration.get_meta("base_position", decoration.position)
+		var base_scale: Vector2 = decoration.get_meta("base_scale", decoration.scale)
+		match kind:
+			"fleur":
+				decoration.rotation = sin(temps * 2.0 + phase) * 0.08
+			"champignon":
+				decoration.scale = base_scale * (1.0 + sin(temps * 2.5 + phase) * 0.04)
+			"pomme":
+				decoration.position.y = base_position.y + sin(temps * 2.0 + phase) * 3.0
+			"cristal":
+				decoration.rotation = sin(temps * 1.8 + phase) * 0.12
+			"racine":
+				decoration.modulate.a = 0.70 + 0.30 * sin(temps * 2.0 + phase)
+			"pierre":
+				decoration.rotation = sin(temps * 1.2 + phase) * 0.02
+		if decoration.is_in_group("decorations_lumineuses"):
 			decoration.modulate.a = 0.65 + 0.35 * sin(temps * 2.0 + phase)
+
+func creer_ambience_theme():
+	var theme = theme_index()
+	var palette = PixelArt.palette_theme(theme)
+	for i in 10:
+		var particule = Polygon2D.new()
+		var taille = randf_range(3.0, 6.0)
+		match theme:
+			0:
+				particule.polygon = PackedVector2Array([Vector2(0, -taille), Vector2(taille, 0), Vector2(0, taille), Vector2(-taille, 0)])
+				particule.color = palette["detail"].lerp(Color(0.95, 0.55, 0.75), 0.45)
+			1, 4:
+				particule.polygon = forme_octogone(taille)
+				particule.color = palette["detail"]
+			2:
+				particule.polygon = PackedVector2Array([Vector2(-taille, -taille * 0.5), Vector2(taille, -taille * 0.5), Vector2(taille, taille * 0.5), Vector2(-taille, taille * 0.5)])
+				particule.color = palette["detail"]
+			_:
+				particule.polygon = PackedVector2Array([Vector2(-taille, -taille), Vector2(taille, -taille), Vector2(taille, taille), Vector2(-taille, taille)])
+				particule.color = palette["detail"].darkened(0.20)
+		particule.position = position_aleatoire()
+		particule.z_index = 3
+		add_child(particule)
+		particule.add_to_group("ambience_theme")
+		particule.set_meta("phase", randf() * TAU)
+		particule.set_meta("base_position", particule.position)
+
+func animer_ambience(delta):
+	var theme = theme_index()
+	for particule in get_tree().get_nodes_in_group("ambience_theme"):
+		if not is_instance_valid(particule):
+			continue
+		var phase = float(particule.get_meta("phase", 0.0))
+		var base_position: Vector2 = particule.get_meta("base_position", particule.position)
+		match theme:
+			0:
+				particule.position = base_position + Vector2(sin(temps * 1.7 + phase) * 35.0, cos(temps * 1.4 + phase) * 20.0)
+				particule.rotation = sin(temps * 5.0 + phase) * 0.5
+			1, 4:
+				particule.position = base_position + Vector2(sin(temps + phase) * 15.0, sin(temps * 1.3 + phase) * 25.0)
+				particule.modulate.a = 0.35 + 0.65 * (0.5 + 0.5 * sin(temps * 3.0 + phase))
+			2:
+				particule.position.y += delta * 25.0
+				particule.position.x += sin(temps * 2.0 + phase) * delta * 15.0
+				particule.rotation += delta * 2.0
+				if particule.position.y > zone.end.y:
+					particule.position = Vector2(base_position.x, zone.position.y)
+			_:
+				particule.position = base_position + Vector2(sin(temps * 0.7 + phase) * 45.0, cos(temps * 0.5 + phase) * 10.0)
+				particule.modulate.a = 0.25 + 0.35 * (0.5 + 0.5 * sin(temps + phase))
 
 func creer_oiseaux():
 	for i in 3:
@@ -990,17 +1086,17 @@ func creer_obstacles(joueur):
 		obstacle.add_child(shape)
 		match i % 2:
 			0:
-				creer_arbre(obstacle)
+				creer_arbre(obstacle, i)
 			_:
-				creer_buisson(obstacle)
+				creer_buisson(obstacle, i)
 		add_child(obstacle)
 
-func creer_arbre(obstacle):
-	var arbre = PixelArt.arbre_sprite(theme_index())
+func creer_arbre(obstacle, variant = 0):
+	var arbre = PixelArt.arbre_sprite(theme_index(), variant)
 	obstacle.add_child(arbre)
 
-func creer_buisson(obstacle):
-	var buisson = PixelArt.buisson_sprite(theme_index())
+func creer_buisson(obstacle, variant = 0):
+	var buisson = PixelArt.buisson_sprite(theme_index(), variant)
 	obstacle.add_child(buisson)
 
 func creer_objet(type, joueur):
@@ -1027,6 +1123,9 @@ func creer_objet(type, joueur):
 		objet.set_meta("direction", Vector2.RIGHT.rotated(randf() * TAU))
 		objet.set_meta("changement", randf_range(2.0, 4.0))
 	add_child(objet)
+	token.modulate.a = 0.0
+	var apparition = create_tween()
+	apparition.tween_property(token, "modulate:a", 1.0, 0.35)
 
 func _on_objet_ramasse(corps, objet, type):
 	if not corps.is_in_group("joueur"):
@@ -1040,7 +1139,7 @@ func _on_objet_ramasse(corps, objet, type):
 			if Game.vies < 5:
 				Game.vies += 1
 				mettre_a_jour_vies()
-				effet_impact(corps.position, Color(0.3, 1.0, 0.5))
+				effet_impact(corps.position, couleur_pouvoir("vie"))
 				objet.queue_free()
 				print("Vie regeneree !")
 		"laser":
@@ -1058,7 +1157,7 @@ func _on_objet_ramasse(corps, objet, type):
 				var compagnon = load("res://compagnon.gd").new()
 				compagnon.position = corps.position + Vector2(0, -30)
 				add_child(compagnon)
-				effet_impact(corps.position, Color(1.0, 0.65, 0.80))
+				effet_impact(corps.position, couleur_pouvoir("compagnon"))
 			objet.queue_free()
 
 func impulser_repulsi(joueur):
@@ -1076,7 +1175,7 @@ func impulser_repulsi(joueur):
 	print("Impulsion repulsive !")
 
 func effet_onde(centre, rayon):
-	effet_onde_couleur(centre, rayon, Color(1.0, 0.85, 0.25))
+	effet_onde_couleur(centre, rayon, couleur_pouvoir("repulsion"))
 
 func effet_onde_couleur(centre, rayon, couleur):
 	var onde = Node2D.new()
@@ -1085,6 +1184,7 @@ func effet_onde_couleur(centre, rayon, couleur):
 	add_child(onde)
 	var tween = create_tween()
 	tween.set_parallel(true)
+	tween.tween_property(onde, "rotation", TAU, 0.55)
 	for i in 3:
 		var teinte = Color(couleur.r, couleur.g, couleur.b, 0.85 - i * 0.18)
 		var anneau = creer_anneau(
@@ -1220,7 +1320,7 @@ func tir_laser(joueur):
 	tween.tween_property(projectile, "position", cible.position, 0.12)
 	tween.tween_property(projectile, "modulate:a", 0.0, 0.12).set_delay(0.12)
 	tween.finished.connect(effet.queue_free)
-	effet_impact(cible.position, Color(1.0, 0.45, 0.2))
+	effet_impact(cible.position, couleur_pouvoir("laser"))
 	var diff = cible.position - joueur.position
 	var dir = Vector2.RIGHT
 	if diff.length() > 0:
@@ -1271,6 +1371,7 @@ func attirer_monstre(joueur, objet):
 		print("Repoussement !")
 
 func effet_propulsion(joueur):
+	var couleur = couleur_pouvoir("propulsion")
 	var effet = Node2D.new()
 	effet.position = joueur.position
 	effet.z_index = 15
@@ -1289,7 +1390,7 @@ func effet_propulsion(joueur):
 		ligne.add_point(offset)
 		ligne.add_point(offset + direction * longueur)
 		ligne.width = randf_range(2, 5)
-		ligne.default_color = Color(0.3, 0.8, 1.0, 0.8)
+		ligne.default_color = Color(couleur.r, couleur.g, couleur.b, 0.8)
 		effet.add_child(ligne)
 		tween.tween_property(
 			ligne,
@@ -1515,26 +1616,47 @@ func creer_labels():
 	layer.layer = 5
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
+	var palette = PixelArt.palette_theme(theme_index())
+	var dashboard = Panel.new()
+	dashboard.position = Vector2(16, 16)
+	dashboard.size = Vector2(688, 82)
+	dashboard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color(0.025, 0.055, 0.07, 0.90)
+	style.border_color = palette["detail"]
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.corner_radius_top_left = 14
+	style.corner_radius_top_right = 14
+	style.corner_radius_bottom_left = 14
+	style.corner_radius_bottom_right = 14
+	dashboard.add_theme_stylebox_override("panel", style)
+	layer.add_child(dashboard)
+	label_score = Label.new()
+	label_score.text = "Score : 0"
+	label_score.position = Vector2(34, 34)
+	label_score.add_theme_font_size_override("font_size", 28)
+	label_score.add_theme_color_override("font_color", palette["detail"])
+	layer.add_child(label_score)
 	label_vies = Label.new()
 	label_vies.text = "Vies : " + str(Game.vies)
-	label_vies.position = Vector2(280, 20)
-	label_vies.add_theme_font_size_override("font_size", 40)
+	label_vies.position = Vector2(240, 34)
+	label_vies.add_theme_font_size_override("font_size", 28)
+	label_vies.add_theme_color_override("font_color", palette["feuillage"][3])
 	label_vies.add_to_group("label_vies")
 	layer.add_child(label_vies)
 	label_niveau = Label.new()
 	label_niveau.text = "Parc : " + str(Game.niveau)
-	label_niveau.position = Vector2(520, 20)
-	label_niveau.add_theme_font_size_override("font_size", 40)
+	label_niveau.position = Vector2(430, 34)
+	label_niveau.add_theme_font_size_override("font_size", 28)
+	label_niveau.add_theme_color_override("font_color", palette["feuillage"][3])
 	layer.add_child(label_niveau)
-	label_score = Label.new()
-	label_score.text = "Score : 0"
-	label_score.position = Vector2(20, 20)
-	label_score.add_theme_font_size_override("font_size", 40)
-	layer.add_child(label_score)
 	var bouton_pause = Button.new()
 	bouton_pause.text = "II"
-	bouton_pause.position = Vector2(640, 20)
-	bouton_pause.size = Vector2(56, 48)
+	bouton_pause.position = Vector2(638, 30)
+	bouton_pause.size = Vector2(48, 48)
 	bouton_pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	style_bouton(bouton_pause)
 	bouton_pause.pressed.connect(basculer_pause)
@@ -1546,19 +1668,20 @@ func mettre_a_jour_vies():
 		label_vies.text = "Vies : " + str(Game.vies)
 
 func style_bouton(bouton: Button):
+	var palette = PixelArt.palette_theme(theme_index())
 	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0.10, 0.32, 0.28)
-	normal.border_color = Color(0.55, 0.85, 0.55)
+	normal.bg_color = palette["feuillage"][1].darkened(0.30)
+	normal.border_color = palette["detail"]
 	normal.border_width_left = 3
 	normal.border_width_top = 3
 	normal.border_width_right = 3
 	normal.border_width_bottom = 3
 	bouton.add_theme_stylebox_override("normal", normal)
 	var survol = normal.duplicate() as StyleBoxFlat
-	survol.bg_color = Color(0.18, 0.48, 0.36)
+	survol.bg_color = palette["feuillage"][2].darkened(0.15)
 	bouton.add_theme_stylebox_override("hover", survol)
 	var presse = normal.duplicate() as StyleBoxFlat
-	presse.bg_color = Color(0.08, 0.22, 0.25)
+	presse.bg_color = palette["feuillage"][0]
 	bouton.add_theme_stylebox_override("pressed", presse)
 	bouton.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75))
 	bouton.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -1580,20 +1703,38 @@ func afficher_menu():
 	menu_layer.layer = 50
 	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(menu_layer)
+	var palette = PixelArt.palette_theme(theme_index())
 	var fond = ColorRect.new()
-	fond.color = Color(0.025, 0.07, 0.09, 0.97)
+	fond.color = palette["feuillage"][0].darkened(0.45)
 	fond.size = Vector2(720, 1280)
 	menu_layer.add_child(fond)
-	var bandeau = ColorRect.new()
-	bandeau.color = Color(0.06, 0.18, 0.16, 0.95)
-	bandeau.position = Vector2(110, 170)
-	bandeau.size = Vector2(500, 720)
+	var bandeau = Panel.new()
+	bandeau.position = Vector2(90, 150)
+	bandeau.size = Vector2(540, 760)
+	var style_menu = StyleBoxFlat.new()
+	style_menu.bg_color = Color(0.035, 0.10, 0.11, 0.96)
+	style_menu.border_color = palette["detail"]
+	style_menu.border_width_left = 3
+	style_menu.border_width_top = 3
+	style_menu.border_width_right = 3
+	style_menu.border_width_bottom = 3
+	style_menu.corner_radius_top_left = 36
+	style_menu.corner_radius_top_right = 36
+	style_menu.corner_radius_bottom_left = 36
+	style_menu.corner_radius_bottom_right = 36
+	bandeau.add_theme_stylebox_override("panel", style_menu)
 	menu_layer.add_child(bandeau)
+	var decoration_menu = Node2D.new()
+	decoration_menu.position = Vector2(360, 500)
+	menu_layer.add_child(decoration_menu)
+	for i in 2:
+		var anneau_menu = creer_anneau(decoration_menu, 115.0 + i * 38.0, Color(palette["detail"].r, palette["detail"].g, palette["detail"].b, 0.22 - i * 0.06), 3.0)
+		anneau_menu.rotation = i * 0.7
 	var titre = Label.new()
 	titre.text = "THE FRENCHY"
 	titre.add_theme_font_size_override("font_size", 64)
-	titre.add_theme_color_override("font_color", Color(1.0, 0.90, 0.60))
-	titre.add_theme_color_override("font_outline_color", Color(0.04, 0.10, 0.12))
+	titre.add_theme_color_override("font_color", palette["detail"])
+	titre.add_theme_color_override("font_outline_color", palette["feuillage"][0])
 	titre.add_theme_constant_override("outline_size", 8)
 	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	titre.position = Vector2(0, 220)
@@ -1602,7 +1743,7 @@ func afficher_menu():
 	var sous_titre = Label.new()
 	sous_titre.text = "UNE AVENTURE PIXEL"
 	sous_titre.add_theme_font_size_override("font_size", 24)
-	sous_titre.add_theme_color_override("font_color", Color(0.65, 0.90, 0.75))
+	sous_titre.add_theme_color_override("font_color", palette["feuillage"][3])
 	sous_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sous_titre.position = Vector2(0, 325)
 	sous_titre.size = Vector2(720, 40)
@@ -1612,7 +1753,7 @@ func afficher_menu():
 	var score_label = Label.new()
 	score_label.text = "Meilleur score : " + str(Game.meilleur_score)
 	score_label.add_theme_font_size_override("font_size", 28)
-	score_label.add_theme_color_override("font_color", Color(0.65, 0.90, 0.75))
+	score_label.add_theme_color_override("font_color", palette["feuillage"][3])
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score_label.position = Vector2(0, 650)
 	score_label.size = Vector2(720, 40)
@@ -1628,7 +1769,7 @@ func afficher_menu():
 	var indice = Label.new()
 	indice.text = "Touche Échap pendant la partie pour faire une pause"
 	indice.add_theme_font_size_override("font_size", 22)
-	indice.add_theme_color_override("font_color", Color(0.60, 0.80, 0.75))
+	indice.add_theme_color_override("font_color", palette["detail"].darkened(0.15))
 	indice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	indice.position = Vector2(60, 850)
 	indice.size = Vector2(600, 60)
@@ -1782,30 +1923,88 @@ func _on_coffre_ouvert(corps, coffre):
 	effet_impact(coffre.position, Color(1, 0.85, 0.2))
 	afficher_cle()
 
-func creer_icone_cle(layer: CanvasLayer):
-	icone_cle = Node2D.new()
-	icone_cle.position = Vector2(560, 1160)
-	icone_cle.visible = false
-	layer.add_child(icone_cle)
-	var anneau_cle = creer_anneau(icone_cle, 12.0, Color(1, 0.85, 0.2), 5.0)
+func dessiner_cle(parent: Node2D):
+	var couleur = PixelArt.palette_theme(theme_index())["detail"].lerp(Color(1, 0.85, 0.2), 0.55)
+	var anneau_cle = creer_anneau(parent, 12.0, couleur, 5.0)
 	anneau_cle.position = Vector2(-12, 0)
-	rect_poly(icone_cle, Vector2(10, 0), Vector2(28, 6), Color(1, 0.85, 0.2))
-	rect_poly(icone_cle, Vector2(20, 6), Vector2(6, 10), Color(1, 0.85, 0.2))
+	rect_poly(parent, Vector2(10, 0), Vector2(28, 6), couleur)
+	rect_poly(parent, Vector2(20, 6), Vector2(6, 10), couleur)
+	rect_poly(parent, Vector2(-14, -4), Vector2(5, 3), Color(1, 1, 0.85, 0.85))
+
+func creer_icone_cle(layer: CanvasLayer):
+	var palette = PixelArt.palette_theme(theme_index())
+	var case_stuff = Panel.new()
+	case_stuff.position = Vector2(570, 1110)
+	case_stuff.size = Vector2(110, 110)
+	case_stuff.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color(0.035, 0.07, 0.09, 0.92)
+	style.border_color = palette["detail"]
+	style.border_width_left = 3
+	style.border_width_top = 3
+	style.border_width_right = 3
+	style.border_width_bottom = 3
+	case_stuff.add_theme_stylebox_override("panel", style)
+	layer.add_child(case_stuff)
 	var label = Label.new()
-	label.text = "Clé trouvée"
-	label.position = Vector2(-80, 30)
-	label.add_theme_font_size_override("font_size", 24)
-	label.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
-	icone_cle.add_child(label)
+	label.text = "STUFF"
+	label.position = Vector2(570, 1225)
+	label.size = Vector2(110, 30)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_color_override("font_color", palette["detail"])
+	layer.add_child(label)
+	icone_cle = Node2D.new()
+	icone_cle.position = Vector2(625, 1165)
+	icone_cle.visible = false
+	icone_cle.scale = Vector2(0.75, 0.75)
+	layer.add_child(icone_cle)
+	dessiner_cle(icone_cle)
 
 func afficher_cle():
-	if not is_instance_valid(icone_cle):
+	if not is_instance_valid(icone_cle) or cle_en_animation:
 		return
+	cle_en_animation = true
+	icone_cle.visible = false
+	var layer = CanvasLayer.new()
+	layer.layer = 30
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var popup = Node2D.new()
+	layer.add_child(popup)
+	dessiner_cle(popup)
+	var position_ecran = Vector2(360, 500)
+	var joueur = get_tree().get_first_node_in_group("joueur")
+	if is_instance_valid(joueur):
+		position_ecran = get_viewport().get_canvas_transform() * joueur.global_position
+	position_ecran.x = clampf(position_ecran.x, 100.0, 620.0)
+	position_ecran.y = clampf(position_ecran.y, 150.0, 1000.0)
+	popup.position = position_ecran
+	popup.scale = Vector2(0.25, 0.25)
+	popup.modulate.a = 0.0
+	var apparition = create_tween()
+	apparition.set_parallel(true)
+	apparition.tween_property(popup, "scale", Vector2(2.4, 2.4), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	apparition.tween_property(popup, "rotation", TAU, 0.8)
+	apparition.tween_property(popup, "modulate:a", 1.0, 0.20)
+	await get_tree().create_timer(1.0).timeout
+	if not is_inside_tree() or not is_instance_valid(popup) or not is_instance_valid(icone_cle):
+		cle_en_animation = false
+		if is_instance_valid(layer):
+			layer.queue_free()
+		return
+	var rangement = create_tween()
+	rangement.set_parallel(true)
+	rangement.tween_property(popup, "position", icone_cle.position, 0.45)
+	rangement.tween_property(popup, "scale", Vector2(0.75, 0.75), 0.45)
+	rangement.tween_property(popup, "modulate:a", 0.0, 0.45)
+	await rangement.finished
+	if not is_inside_tree():
+		return
+	if is_instance_valid(layer):
+		layer.queue_free()
 	icone_cle.visible = true
-	icone_cle.scale = Vector2(0.2, 0.2)
-	icone_cle.modulate = Color(1, 1, 1, 0)
-	var tween = create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(icone_cle, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(icone_cle, "modulate:a", 1.0, 0.25)
-	tween.tween_property(icone_cle, "rotation", TAU, 0.6)
+	icone_cle.scale = Vector2(1.2, 1.2)
+	var rangement_icone = create_tween()
+	rangement_icone.tween_property(icone_cle, "scale", Vector2(0.75, 0.75), 0.25)
+	cle_en_animation = false

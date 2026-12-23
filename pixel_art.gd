@@ -130,7 +130,7 @@ static func dessiner_ellipse(img: Image, centre: Vector2, rayon: Vector2, couleu
 			if d.length_squared() <= 1.0:
 				img.set_pixel(x, y, couleur)
 
-static func arbre_sprite(theme = 0):
+static func arbre_sprite(theme = 0, variant = 0):
 	var img = Image.create(32, 40, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var palette = palette_theme(theme)
@@ -143,12 +143,27 @@ static func arbre_sprite(theme = 0):
 	img.fill_rect(Rect2i(18, 36, 6, 3), Color(0.10, 0.10, 0.12))
 	img.fill_rect(Rect2i(10, 36, 5, 2), tronc)
 	img.fill_rect(Rect2i(18, 36, 5, 2), tronc)
-	var blocs = [
-		Rect2i(10, 2, 12, 6),
-		Rect2i(6, 6, 20, 8),
-		Rect2i(3, 11, 26, 10),
-		Rect2i(6, 19, 20, 6)
+	var variantes = [
+		[
+			Rect2i(10, 2, 12, 6),
+			Rect2i(6, 6, 20, 8),
+			Rect2i(3, 11, 26, 10),
+			Rect2i(6, 19, 20, 6)
+		],
+		[
+			Rect2i(11, 0, 10, 8),
+			Rect2i(7, 6, 18, 10),
+			Rect2i(5, 14, 22, 10),
+			Rect2i(9, 22, 14, 5)
+		],
+		[
+			Rect2i(6, 4, 20, 6),
+			Rect2i(2, 9, 28, 9),
+			Rect2i(5, 17, 22, 7),
+			Rect2i(9, 22, 14, 4)
+		]
 	]
+	var blocs = variantes[variant % variantes.size()]
 	for bloc in blocs:
 		img.fill_rect(Rect2i(bloc.position - Vector2i(1, 1), bloc.size + Vector2i(2, 2)), feuilles[0])
 		img.fill_rect(bloc, feuilles[1])
@@ -175,12 +190,17 @@ static func arbre_sprite(theme = 0):
 				img.set_pixel(x, y, palette["detail"])
 	return sprite_de_image(img, 4.0)
 
-static func buisson_sprite(theme = 0):
+static func buisson_sprite(theme = 0, variant = 0):
 	var img = Image.create(24, 20, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var palette = palette_theme(theme)
 	var feuilles = palette["feuillage"]
-	var blocs = [Rect2i(3, 7, 18, 10), Rect2i(6, 3, 12, 8), Rect2i(1, 11, 22, 6)]
+	var variantes = [
+		[Rect2i(3, 7, 18, 10), Rect2i(6, 3, 12, 8), Rect2i(1, 11, 22, 6)],
+		[Rect2i(5, 5, 14, 12), Rect2i(8, 1, 8, 8), Rect2i(2, 12, 20, 5)],
+		[Rect2i(1, 9, 22, 8), Rect2i(4, 5, 16, 7), Rect2i(7, 3, 10, 5)]
+	]
+	var blocs = variantes[variant % variantes.size()]
 	for bloc in blocs:
 		img.fill_rect(Rect2i(bloc.position - Vector2i(1, 1), bloc.size + Vector2i(2, 2)), feuilles[0])
 		img.fill_rect(bloc, feuilles[1])

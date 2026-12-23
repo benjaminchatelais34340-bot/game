@@ -23,15 +23,17 @@ func _ready():
 	bulle.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55))
 	bulle.add_theme_color_override("font_outline_color", Color(0.05, 0.10, 0.12))
 	bulle.add_theme_constant_override("outline_size", 4)
-	bulle.position = Vector2(45, -65)
+	bulle.position = Vector2(65, -95)
 	bulle.visible = false
 	add_child(bulle)
 
 func _process(delta):
 	temps += delta
-	position.y = position_depart.y + sin(temps * 3.0) * 3.0
+	position.y = position_depart.y + sin(temps * 2.0) * 2.0
 	if comportement == "idle":
 		frame = int(temps * 2.0) % 2
+		rotation = sin(temps * 1.4) * 0.015
+		scale = echelle_depart * (1.0 + sin(temps * 2.0) * 0.012)
 	if duree_comportement > 0.0:
 		duree_comportement -= delta
 		if comportement == "gratte":
@@ -51,7 +53,7 @@ func _process(delta):
 
 func choisir_comportement():
 	var choix = randi() % 4
-	duree_comportement = 0.8
+	duree_comportement = 1.1
 	match choix:
 		0:
 			comportement = "regard_gauche"
