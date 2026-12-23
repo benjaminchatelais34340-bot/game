@@ -1568,7 +1568,7 @@ func creer_chien_menu(parent: CanvasLayer) -> Sprite2D:
 	var chien = load("res://menu_dog.gd").new() as Sprite2D
 	chien.texture = load("res://assets/the_frenchy_menu_anim.png") as Texture2D
 	chien.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	chien.scale = Vector2(1.3, 1.3)
+	chien.scale = Vector2(1.5, 1.5)
 	chien.process_mode = Node.PROCESS_MODE_ALWAYS
 	chien.position = Vector2(360, 500)
 	parent.add_child(chien)
