@@ -15,11 +15,11 @@ func _ready():
 	z_index = 5
 	creer_ombre()
 	sprite = Sprite2D.new()
-	sprite.texture = load("res://assets/bulldog_fr_pixel.png") as Texture2D
+	sprite.texture = load("res://assets/bulldog_360_clean.png") as Texture2D
 	sprite.hframes = 3
 	sprite.vframes = 8
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.scale = Vector2(0.85, 0.72)
+	sprite.scale = Vector2(0.9, 0.9)
 	sprite.frame = 12
 	add_child(sprite)
 	cible = chercher_cible()

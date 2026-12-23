@@ -49,11 +49,11 @@ func creer_ombre():
 func configurer_sprite():
 	if sprite_zombie == null:
 		return
-	sprite_zombie.texture = load("res://assets/chien_zombie_pixel.png") as Texture2D
+	sprite_zombie.texture = load("res://assets/chien_zombie_360_clean.png") as Texture2D
 	sprite_zombie.hframes = 3
 	sprite_zombie.vframes = 8
 	sprite_zombie.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_zombie.scale = Vector2(1.2, 1.0)
+	sprite_zombie.scale = Vector2(1.0, 1.0)
 	sprite_zombie.frame = 12
 
 func creer_visuel():

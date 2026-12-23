@@ -45,11 +45,11 @@ func creer_ombre():
 
 func creer_sprite_anime():
 	sprite_anime = Sprite2D.new()
-	sprite_anime.texture = load("res://assets/bulldog_fr_pixel.png") as Texture2D
+	sprite_anime.texture = load("res://assets/bulldog_360_clean.png") as Texture2D
 	sprite_anime.hframes = 3
 	sprite_anime.vframes = 8
 	sprite_anime.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_anime.scale = Vector2(1.35, 1.15)
+	sprite_anime.scale = Vector2(1.15, 1.15)
 	sprite_anime.frame = 12
 	add_child(sprite_anime)
 
