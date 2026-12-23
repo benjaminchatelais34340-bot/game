@@ -48,7 +48,7 @@ static func fond_pixel(largeur, hauteur, taille_pixel):
 		for x in range(img.get_width()):
 			var vague = sin(x * 0.17) + cos(y * 0.13) + sin((x + y) * 0.07)
 			var teinte = clamp(0.5 + vague * 0.12 + randf_range(-0.12, 0.12), 0.0, 1.0)
-			var c = Color(0.08, 0.22, 0.10).lerp(Color(0.18, 0.36, 0.15), teinte)
+			var c = Color(0.10, 0.28, 0.12).lerp(Color(0.24, 0.48, 0.18), teinte)
 			if sin(x * 0.41) * cos(y * 0.37) > 0.72:
 				c = c.darkened(0.08)
 			if int(x / 8) % 2 == 0:

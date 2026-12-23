@@ -28,6 +28,9 @@ void fragment() {
 """
 
 var menu_layer: CanvasLayer
+var pause_layer: CanvasLayer
+var menu_chien: AnimatedSprite2D
+var menu_tween: Tween
 var positions_obstacles = []
 var label_vies: Label
 var label_niveau: Label
@@ -66,12 +69,15 @@ func _ready():
 	creer_objet("attraction", joueur)
 	creer_objet("propulsion", joueur)
 	var monstres = get_tree().get_nodes_in_group("monstres")
-	var template = monstres[0]
-	for m in monstres:
-		remove_child(m)
-	var nombre = Game.niveau + 2
-	for i in nombre:
-		apparaitre(template, joueur)
+	if not monstres.is_empty():
+		var template = monstres[0].duplicate()
+		for m in monstres:
+			remove_child(m)
+			m.queue_free()
+		var nombre = Game.niveau + 2
+		for i in nombre:
+			apparaitre(template, joueur)
+		template.free()
 	positionner_sortie()
 	creer_portail()
 	creer_labels()
@@ -1383,6 +1389,7 @@ func _on_bouton_suivant(nouveau_niveau: int):
 func creer_labels():
 	var layer = CanvasLayer.new()
 	layer.layer = 5
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	label_vies = Label.new()
 	label_vies.text = "Vies : " + str(Game.vies)
@@ -1400,66 +1407,211 @@ func creer_labels():
 	label_score.position = Vector2(20, 20)
 	label_score.add_theme_font_size_override("font_size", 40)
 	layer.add_child(label_score)
+	var bouton_pause = Button.new()
+	bouton_pause.text = "II"
+	bouton_pause.position = Vector2(640, 20)
+	bouton_pause.size = Vector2(56, 48)
+	bouton_pause.process_mode = Node.PROCESS_MODE_ALWAYS
+	style_bouton(bouton_pause)
+	bouton_pause.pressed.connect(basculer_pause)
+	layer.add_child(bouton_pause)
 	creer_icone_cle(layer)
 
 func mettre_a_jour_vies():
 	if is_instance_valid(label_vies):
 		label_vies.text = "Vies : " + str(Game.vies)
 
+func style_bouton(bouton: Button):
+	var normal = StyleBoxFlat.new()
+	normal.bg_color = Color(0.10, 0.32, 0.28)
+	normal.border_color = Color(0.55, 0.85, 0.55)
+	normal.border_width_left = 3
+	normal.border_width_top = 3
+	normal.border_width_right = 3
+	normal.border_width_bottom = 3
+	bouton.add_theme_stylebox_override("normal", normal)
+	var survol = normal.duplicate() as StyleBoxFlat
+	survol.bg_color = Color(0.18, 0.48, 0.36)
+	bouton.add_theme_stylebox_override("hover", survol)
+	var presse = normal.duplicate() as StyleBoxFlat
+	presse.bg_color = Color(0.08, 0.22, 0.25)
+	bouton.add_theme_stylebox_override("pressed", presse)
+	bouton.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75))
+	bouton.add_theme_color_override("font_hover_color", Color.WHITE)
+	bouton.add_theme_color_override("font_pressed_color", Color(0.75, 0.95, 0.85))
+
+func creer_chien_menu(parent: CanvasLayer) -> AnimatedSprite2D:
+	var texture = load("res://assets/pitbull_menu_pixel.png") as Texture2D
+	var frames = SpriteFrames.new()
+	frames.add_animation("idle")
+	frames.set_animation_speed("idle", 4.0)
+	frames.set_animation_loop("idle", true)
+	for i in 4:
+		var atlas = AtlasTexture.new()
+		atlas.atlas = texture
+		atlas.region = Rect2(i * 80, 0, 80, 80)
+		frames.add_frame("idle", atlas)
+	var chien = AnimatedSprite2D.new()
+	chien.sprite_frames = frames
+	chien.animation = "idle"
+	chien.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	chien.scale = Vector2(2.0, 2.0)
+	chien.process_mode = Node.PROCESS_MODE_ALWAYS
+	parent.add_child(chien)
+	chien.play("idle")
+	return chien
+
 func afficher_menu():
 	get_tree().paused = true
 	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 50
 	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(menu_layer)
 	var fond = ColorRect.new()
-	fond.color = Color(0.05, 0.05, 0.05, 0.95)
+	fond.color = Color(0.025, 0.07, 0.09, 0.97)
 	fond.size = Vector2(720, 1280)
 	menu_layer.add_child(fond)
+	var bandeau = ColorRect.new()
+	bandeau.color = Color(0.06, 0.18, 0.16, 0.95)
+	bandeau.position = Vector2(35, 330)
+	bandeau.size = Vector2(650, 350)
+	menu_layer.add_child(bandeau)
 	var titre = Label.new()
-	titre.text = "Bienvenue dans le jeu des parcs !"
+	titre.text = "LES PARCS\nD'AVENTURE"
 	titre.add_theme_font_size_override("font_size", 48)
-	titre.position = Vector2(60, 540)
+	titre.add_theme_color_override("font_color", Color(1.0, 0.90, 0.60))
+	titre.add_theme_color_override("font_outline_color", Color(0.04, 0.10, 0.12))
+	titre.add_theme_constant_override("outline_size", 8)
+	titre.position = Vector2(60, 390)
+	titre.size = Vector2(360, 160)
 	menu_layer.add_child(titre)
+	menu_chien = creer_chien_menu(menu_layer)
+	menu_chien.position = Vector2(540, 420)
 	var score_label = Label.new()
 	score_label.text = "Meilleur score : " + str(Game.meilleur_score)
-	score_label.add_theme_font_size_override("font_size", 32)
-	score_label.position = Vector2(60, 620)
+	score_label.add_theme_font_size_override("font_size", 28)
+	score_label.add_theme_color_override("font_color", Color(0.65, 0.90, 0.75))
+	score_label.position = Vector2(70, 585)
 	menu_layer.add_child(score_label)
 	var bouton = Button.new()
 	bouton.text = "Jouer"
 	bouton.add_theme_font_size_override("font_size", 32)
-	bouton.position = Vector2(280, 700)
+	bouton.position = Vector2(240, 730)
+	bouton.size = Vector2(240, 64)
+	style_bouton(bouton)
 	bouton.pressed.connect(_on_jouer)
 	menu_layer.add_child(bouton)
+	var indice = Label.new()
+	indice.text = "Touche Échap pendant la partie pour faire une pause"
+	indice.add_theme_font_size_override("font_size", 22)
+	indice.add_theme_color_override("font_color", Color(0.60, 0.80, 0.75))
+	indice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	indice.position = Vector2(60, 850)
+	indice.size = Vector2(600, 60)
+	menu_layer.add_child(indice)
+	menu_tween = create_tween()
+	menu_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	menu_tween.set_loops()
+	var y_depart = menu_chien.position.y
+	menu_tween.tween_property(menu_chien, "position:y", y_depart - 8.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	menu_tween.tween_property(menu_chien, "position:y", y_depart, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _on_jouer():
+	if menu_tween != null:
+		menu_tween.kill()
+		menu_tween = null
+	if is_instance_valid(menu_layer):
+		menu_layer.queue_free()
+	menu_layer = null
+	menu_chien = null
 	get_tree().paused = false
-	menu_layer.queue_free()
+
+func basculer_pause():
+	if transition_en_cours:
+		return
+	if is_instance_valid(pause_layer):
+		_on_reprendre()
+		return
+	if get_tree().paused:
+		return
+	_afficher_pause()
+
+func _afficher_pause():
+	get_tree().paused = true
+	pause_layer = CanvasLayer.new()
+	pause_layer.layer = 60
+	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(pause_layer)
+	var fond = ColorRect.new()
+	fond.color = Color(0.015, 0.04, 0.06, 0.88)
+	fond.size = Vector2(720, 1280)
+	pause_layer.add_child(fond)
+	var titre = Label.new()
+	titre.text = "PAUSE"
+	titre.add_theme_font_size_override("font_size", 64)
+	titre.add_theme_color_override("font_color", Color(1.0, 0.90, 0.60))
+	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titre.position = Vector2(0, 400)
+	titre.size = Vector2(720, 100)
+	pause_layer.add_child(titre)
+	var reprendre = Button.new()
+	reprendre.text = "Reprendre"
+	reprendre.add_theme_font_size_override("font_size", 32)
+	reprendre.position = Vector2(220, 590)
+	reprendre.size = Vector2(280, 64)
+	style_bouton(reprendre)
+	reprendre.pressed.connect(_on_reprendre)
+	pause_layer.add_child(reprendre)
+	var annuler = Button.new()
+	annuler.text = "Annuler et retour au menu"
+	annuler.add_theme_font_size_override("font_size", 26)
+	annuler.position = Vector2(160, 700)
+	annuler.size = Vector2(400, 64)
+	style_bouton(annuler)
+	annuler.pressed.connect(_on_retour_menu)
+	pause_layer.add_child(annuler)
+
+func _on_reprendre():
+	get_tree().paused = false
+	if is_instance_valid(pause_layer):
+		pause_layer.queue_free()
+	pause_layer = null
 
 func game_over():
 	Game.sauvegarder_score()
+	if menu_tween != null:
+		menu_tween.kill()
+		menu_tween = null
+	if is_instance_valid(menu_layer):
+		menu_layer.queue_free()
+	if is_instance_valid(pause_layer):
+		pause_layer.queue_free()
 	get_tree().paused = true
 	var layer = CanvasLayer.new()
+	layer.layer = 70
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	var fond = ColorRect.new()
-	fond.color = Color(0.05, 0.05, 0.05, 0.95)
+	fond.color = Color(0.04, 0.06, 0.09, 0.96)
 	fond.size = Vector2(720, 1280)
 	layer.add_child(fond)
 	var titre = Label.new()
 	titre.text = "GAME OVER"
 	titre.add_theme_font_size_override("font_size", 64)
+	titre.add_theme_color_override("font_color", Color(1.0, 0.65, 0.45))
 	titre.position = Vector2(200, 500)
 	layer.add_child(titre)
 	var score_label = Label.new()
 	score_label.text = "Score : " + str(Game.score)
 	score_label.add_theme_font_size_override("font_size", 40)
+	score_label.add_theme_color_override("font_color", Color(0.75, 0.95, 0.80))
 	score_label.position = Vector2(250, 600)
 	layer.add_child(score_label)
 	var bouton = Button.new()
 	bouton.text = "Retour au menu"
 	bouton.add_theme_font_size_override("font_size", 32)
 	bouton.position = Vector2(220, 700)
+	style_bouton(bouton)
 	bouton.pressed.connect(_on_retour_menu)
 	layer.add_child(bouton)
 
@@ -1468,7 +1620,18 @@ func _on_retour_menu():
 	Game.niveau = 1
 	Game.vies = 5
 	Game.score = 0
+	Game.cle_trouvee = false
 	Engine.time_scale = 1.0
+	if menu_tween != null:
+		menu_tween.kill()
+		menu_tween = null
+	if is_instance_valid(menu_layer):
+		menu_layer.queue_free()
+	if is_instance_valid(pause_layer):
+		pause_layer.queue_free()
+	menu_layer = null
+	pause_layer = null
+	menu_chien = null
 	get_tree().paused = false
 	get_tree().call_deferred("reload_current_scene")
 
