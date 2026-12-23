@@ -7,15 +7,22 @@ const POINTS_LASER = 25
 const POINTS_ATTRACTION = 15
 const RAYON_ATTRACTION = 500.0
 const VEC_NUAGE = Vector2(70, 25)
+const DEMI_OUVERTURE_PONT = 60.0
 const SHADER_EAU = """
 shader_type canvas_item;
-uniform vec4 eau_couleur : source_color = vec4(0.10, 0.25, 0.45, 1.0);
+uniform vec4 eau_couleur : source_color = vec4(0.08, 0.24, 0.38, 1.0);
 void fragment() {
-    float vague_1 = sin((UV.x * 24.0 + UV.y * 16.0) + TIME * 3.0) * 0.5 + 0.5;
-    float vague_2 = sin((UV.x * 12.0 - UV.y * 28.0) + TIME * 2.0) * 0.5 + 0.5;
-    float mousse = smoothstep(0.82, 1.0, vague_1 * vague_2);
-    vec3 couleur = eau_couleur.rgb + vec3(0.08, 0.14, 0.20) * vague_1 * vague_2;
-    couleur += vec3(0.18, 0.22, 0.25) * mousse;
+    float flux = UV.y * 18.0 - TIME * 2.4;
+    float vague_1 = sin(UV.x * 18.0 + flux) * 0.5 + 0.5;
+    float vague_2 = sin(UV.x * 37.0 - UV.y * 24.0 + TIME * 1.7) * 0.5 + 0.5;
+    float courant = smoothstep(0.72, 1.0, vague_1 * vague_2);
+    float berges = smoothstep(0.0, 0.16, UV.x) * smoothstep(0.0, 0.16, 1.0 - UV.x);
+    vec3 couleur = eau_couleur.rgb * (0.72 + 0.28 * berges);
+    couleur += vec3(0.04, 0.12, 0.15) * courant;
+    float mousse = smoothstep(0.86, 1.0, vague_1 * vague_2) * (1.0 - berges);
+    couleur += vec3(0.35, 0.48, 0.50) * mousse;
+    float reflet = smoothstep(0.92, 1.0, sin(UV.x * 45.0 + UV.y * 12.0 + TIME * 3.0) * 0.5 + 0.5);
+    couleur += vec3(0.18, 0.25, 0.28) * reflet * berges;
     COLOR = vec4(couleur, eau_couleur.a);
 }
 """
@@ -32,6 +39,8 @@ var portail: Node2D
 var anneau1: Line2D
 var anneau2: Line2D
 var rivieres_points = []
+var axes_rivieres = []
+var positions_ponts = []
 var materiel_eau_principal: ShaderMaterial
 var texture_blanc_principale: Texture2D
 var transition_en_cours = false
@@ -299,6 +308,8 @@ func creer_mares(joueur):
 		detail.set_meta("phase", randf() * TAU)
 
 func creer_rivieres(joueur):
+	axes_rivieres.clear()
+	positions_ponts.clear()
 	var nb = mini(Game.niveau - 1, 3)
 	for i in nb:
 		creer_riviere(joueur, i)
@@ -313,8 +324,18 @@ func choisir_axe_riviere(joueur, vertical):
 	var axe_sortie = position_sortie.x if vertical else position_sortie.y
 	var meilleur = extent * 0.5
 	var meilleur_score = -1000000.0
-	for fraction in [0.2, 0.35, 0.5, 0.65, 0.8]:
+	for fraction in [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85]:
 		var candidate = extent * fraction
+		if candidate < 220.0 or candidate > extent - 220.0:
+			continue
+		if abs(candidate - axe_joueur) < 180.0 or abs(candidate - axe_sortie) < 180.0:
+			continue
+		var distant = true
+		for axe in axes_rivieres:
+			if abs(candidate - axe) < 360.0:
+				distant = false
+		if not distant:
+			continue
 		var score = min(abs(candidate - axe_joueur), abs(candidate - axe_sortie))
 		score += randf_range(0.0, 30.0)
 		if score > meilleur_score:
@@ -322,20 +343,127 @@ func choisir_axe_riviere(joueur, vertical):
 			meilleur = candidate
 	return meilleur
 
-func creer_riviere(joueur, index):
-	var vertical = index % 2 == 0
+func decouper_hors_pont(a, b, pont_pos, direction_pont):
+	var da = (a - pont_pos).dot(direction_pont)
+	var db = (b - pont_pos).dot(direction_pont)
+	var coupes = [0.0, 1.0]
+	if abs(db - da) > 0.001:
+		for limite in [-DEMI_OUVERTURE_PONT, DEMI_OUVERTURE_PONT]:
+			var t = (limite - da) / (db - da)
+			if t > 0.0 and t < 1.0:
+				coupes.append(t)
+	coupes.sort()
+	var resultat = []
+	for i in range(coupes.size() - 1):
+		var t0 = coupes[i]
+		var t1 = coupes[i + 1]
+		if t1 - t0 < 0.001:
+			continue
+		var tm = (t0 + t1) * 0.5
+		var projection = da + (db - da) * tm
+		if abs(projection) >= DEMI_OUVERTURE_PONT:
+			resultat.append([a + (b - a) * t0, a + (b - a) * t1])
+	return resultat
+
+func cliper_projection(polygone: PackedVector2Array, pont_pos: Vector2, direction: Vector2, limite: float, avant: bool) -> PackedVector2Array:
+	var resultat = PackedVector2Array()
+	if polygone.size() == 0:
+		return resultat
+	var precedent = polygone[polygone.size() - 1]
+	var projection_precedente = (precedent - pont_pos).dot(direction)
+	var dedans_precedent = projection_precedente <= limite
+	if not avant:
+		dedans_precedent = projection_precedente >= limite
+	for point in polygone:
+		var projection = (point - pont_pos).dot(direction)
+		var dedans = projection <= limite
+		if not avant:
+			dedans = projection >= limite
+		if dedans != dedans_precedent:
+			var delta = projection - projection_precedente
+			if abs(delta) > 0.0001:
+				resultat.append(precedent.lerp(point, (limite - projection_precedente) / delta))
+		if dedans:
+			resultat.append(point)
+		precedent = point
+		projection_precedente = projection
+		dedans_precedent = dedans
+	return resultat
+
+func nettoyer_polygone(polygone: PackedVector2Array) -> PackedVector2Array:
+	var resultat = PackedVector2Array()
+	for point in polygone:
+		if resultat.size() == 0 or resultat[resultat.size() - 1].distance_to(point) > 0.001:
+			resultat.append(point)
+	if resultat.size() > 1 and resultat[0].distance_to(resultat[resultat.size() - 1]) <= 0.001:
+		resultat.remove_at(resultat.size() - 1)
+	return resultat
+
+func ajouter_collision_piece(parent: StaticBody2D, polygone: PackedVector2Array, pont_pos: Vector2, direction_pont: Vector2):
+	var morceaux = [
+		cliper_projection(polygone, pont_pos, direction_pont, -DEMI_OUVERTURE_PONT, true),
+		cliper_projection(polygone, pont_pos, direction_pont, DEMI_OUVERTURE_PONT, false)
+	]
+	for morceau in morceaux:
+		var nettoye = nettoyer_polygone(morceau)
+		if nettoye.size() < 3:
+			continue
+		var collision = CollisionPolygon2D.new()
+		collision.polygon = nettoye
+		parent.add_child(collision)
+
+func creer_collision_riviere(parent: Node2D, points: Array, index_pont: int, largeur: float):
+	var corps = StaticBody2D.new()
+	parent.add_child(corps)
+	var demi_largeur = largeur * 0.5 + 20.0
+	var pont_pos = points[index_pont]
+	var direction_pont = (points[index_pont + 1] - points[index_pont - 1]).normalized()
+	for i in range(points.size() - 1):
+		var direction_segment = (points[i + 1] - points[i]).normalized()
+		var normal_segment = Vector2(-direction_segment.y, direction_segment.x)
+		var a_segment = points[i] - direction_segment * 4.0
+		var b_segment = points[i + 1] + direction_segment * 4.0
+		var polygone_segment = PackedVector2Array([
+			a_segment + normal_segment * demi_largeur,
+			b_segment + normal_segment * demi_largeur,
+			b_segment - normal_segment * demi_largeur,
+			a_segment - normal_segment * demi_largeur
+		])
+		ajouter_collision_piece(corps, polygone_segment, pont_pos, direction_pont)
+	for i in range(points.size()):
+		var direction_joint: Vector2
+		if i == 0:
+			direction_joint = (points[1] - points[0]).normalized()
+		elif i == points.size() - 1:
+			direction_joint = (points[i] - points[i - 1]).normalized()
+		else:
+			direction_joint = (points[i + 1] - points[i - 1]).normalized()
+		var normal_joint = Vector2(-direction_joint.y, direction_joint.x)
+		var a_joint = points[i] - direction_joint * demi_largeur
+		var b_joint = points[i] + direction_joint * demi_largeur
+		var polygone_joint = PackedVector2Array([
+			a_joint + normal_joint * demi_largeur,
+			b_joint + normal_joint * demi_largeur,
+			b_joint - normal_joint * demi_largeur,
+			a_joint - normal_joint * demi_largeur
+		])
+		ajouter_collision_piece(corps, polygone_joint, pont_pos, direction_pont)
+
+func creer_riviere(joueur, _index):
+	var vertical = true
 	var largeur_map = Game.largeur_map()
 	var hauteur_map = Game.hauteur_map()
 	var axe_central = choisir_axe_riviere(joueur, vertical)
+	axes_rivieres.append(axe_central)
 	var phase = randf() * TAU
-	var amplitude = randf_range(45.0, 75.0)
+	var amplitude = randf_range(25.0, 40.0)
 	var points = []
 	var pas = 32.0
 	if vertical:
 		var y_vertical = -80.0
 		while y_vertical <= hauteur_map + 80.0:
 			var x_vertical = axe_central + sin(y_vertical * 0.009 + phase) * amplitude
-			x_vertical += sin(y_vertical * 0.023 + phase * 1.7) * 18.0
+			x_vertical += sin(y_vertical * 0.023 + phase * 1.7) * 6.0
 			x_vertical = clamp(x_vertical, 70.0, largeur_map - 70.0)
 			points.append(Vector2(x_vertical, y_vertical))
 			y_vertical += pas
@@ -343,7 +471,7 @@ func creer_riviere(joueur, index):
 		var x_horizontal = -80.0
 		while x_horizontal <= largeur_map + 80.0:
 			var y_horizontal = axe_central + sin(x_horizontal * 0.009 + phase) * amplitude
-			y_horizontal += sin(x_horizontal * 0.023 + phase * 1.7) * 18.0
+			y_horizontal += sin(x_horizontal * 0.023 + phase * 1.7) * 6.0
 			y_horizontal = clamp(y_horizontal, 70.0, hauteur_map - 70.0)
 			points.append(Vector2(x_horizontal, y_horizontal))
 			x_horizontal += pas
@@ -355,6 +483,9 @@ func creer_riviere(joueur, index):
 	var riviere = Node2D.new()
 	add_child(riviere)
 	var largeur = 112.0
+	var pont_pos = points[index_pont]
+	positions_ponts.append(pont_pos)
+	var direction_pont = (points[index_pont + 1] - points[index_pont - 1]).normalized()
 	for i in range(points.size() - 1):
 		var a = points[i]
 		var b = points[i + 1]
@@ -372,33 +503,45 @@ func creer_riviere(joueur, index):
 		riviere.add_child(eau)
 		if i % 2 == 0:
 			creer_details_eau(riviere, a, direction_segment, largeur)
-		var normal = Vector2(-direction_segment.y, direction_segment.x)
-		var pres_pont = milieu.distance_to(points[index_pont]) < 80.0
-		for cote in [-1, 1]:
-			if pres_pont:
-				continue
-			var position_berge = milieu + normal * cote * (largeur * 0.5 + 10.0)
-			creer_mur_segment(riviere, position_berge, direction_segment, longueur)
-			var berge = rect_poly(
-				riviere,
-				position_berge,
-				Vector2(longueur, 18.0),
-				Color(0.20, 0.18, 0.12)
-			)
-			berge.rotation = direction_segment.angle()
-			berge.z_index = -3
-			if randf() < 0.55:
-				var pixel_pos = position_berge
-				pixel_pos += normal * cote * randf_range(-6.0, 6.0)
-				pixel_pos += direction_segment * randf_range(-longueur * 0.4, longueur * 0.4)
-				var pixel = rect_poly(
+		for morceau in decouper_hors_pont(a, b, pont_pos, direction_pont):
+			var debut = morceau[0]
+			var fin = morceau[1]
+			var milieu_m = (debut + fin) * 0.5
+			var direction_m = (fin - debut).normalized()
+			var longueur_m = debut.distance_to(fin)
+			var normal_m = Vector2(-direction_m.y, direction_m.x)
+			for cote in [-1, 1]:
+				var position_berge = milieu_m + normal_m * cote * (largeur * 0.5 + 10.0)
+				var berge = rect_poly(
 					riviere,
-					pixel_pos,
-					Vector2(randf_range(6.0, 14.0), randf_range(4.0, 10.0)),
-					Color(0.28, 0.25, 0.16)
+					position_berge,
+					Vector2(longueur_m, 18.0),
+					Color(0.20, 0.18, 0.12)
 				)
-				pixel.rotation = direction_segment.angle()
-				pixel.z_index = -3
+				berge.rotation = direction_m.angle()
+				berge.z_index = -3
+				var herbe = rect_poly(
+					riviere,
+					position_berge + normal_m * cote * 12.0,
+					Vector2(longueur_m, 10.0),
+					Color(0.10, 0.25, 0.10)
+				)
+				herbe.rotation = direction_m.angle()
+				herbe.z_index = -3
+				if randf() < 0.65:
+					var pixel_pos = position_berge
+					pixel_pos += normal_m * cote * randf_range(-5.0, 5.0)
+					pixel_pos += direction_m * randf_range(-longueur_m * 0.4, longueur_m * 0.4)
+					var pixel = rect_poly(
+						riviere,
+						pixel_pos,
+						Vector2(randf_range(6.0, 14.0), randf_range(4.0, 10.0)),
+						Color(0.36, 0.36, 0.32)
+					)
+					pixel.rotation = direction_m.angle()
+					pixel.z_index = -2
+				if randf() < 0.35:
+					creer_roseaux(riviere, position_berge, direction_m, normal_m, cote)
 	for i in range(1, points.size() - 1):
 		var direction_joint = (points[i + 1] - points[i - 1]).normalized()
 		var joint = Sprite2D.new()
@@ -410,34 +553,57 @@ func creer_riviere(joueur, index):
 		joint.material = materiel_eau()
 		joint.z_index = -4
 		riviere.add_child(joint)
-	var direction_pont = (points[index_pont + 1] - points[index_pont - 1]).normalized()
-	creer_pont(riviere, points[index_pont], largeur, direction_pont)
+	creer_collision_riviere(riviere, points, index_pont, largeur)
+	creer_pont(riviere, pont_pos, largeur, direction_pont)
 
 func creer_details_eau(parent, centre, direction, largeur):
 	var normal = Vector2(-direction.y, direction.x)
-	for i in 2:
-		if randf() < 0.7:
+	for i in 4:
+		if randf() < 0.75:
 			var position_detail = centre
 			position_detail += normal * randf_range(-largeur * 0.35, largeur * 0.35)
-			position_detail += direction * randf_range(-12.0, 12.0)
+			position_detail += direction * randf_range(-14.0, 14.0)
 			var detail = rect_poly(
 				parent,
 				position_detail,
 				Vector2(randf_range(8.0, 20.0), randf_range(3.0, 6.0)),
-				Color(0.35, 0.65, 0.85, 0.65)
+				Color(0.55, 0.82, 0.95, randf_range(0.35, 0.65))
 			)
 			detail.rotation = direction.angle()
 			detail.z_index = -3
 			detail.add_to_group("eau_details")
 			detail.set_meta("phase", randf() * TAU)
+	for i in 2:
+		if randf() < 0.55:
+			var position_ecume = centre + normal * randf_range(-largeur * 0.42, largeur * 0.42)
+			var ecume = Line2D.new()
+			ecume.add_point(position_ecume - direction * randf_range(4.0, 9.0))
+			ecume.add_point(position_ecume + direction * randf_range(4.0, 9.0))
+			ecume.width = randf_range(1.5, 3.0)
+			ecume.default_color = Color(0.75, 0.92, 1.0, 0.55)
+			ecume.z_index = -3
+			parent.add_child(ecume)
+			ecume.add_to_group("eau_details")
+			ecume.set_meta("phase", randf() * TAU)
 
-func creer_mur_segment(parent, pos, direction, longueur):
+func creer_roseaux(parent, pos, direction, normal, cote):
+	for i in 3:
+		var base = pos + normal * cote * randf_range(2.0, 8.0) + direction * randf_range(-8.0, 8.0)
+		var roseau = Line2D.new()
+		roseau.add_point(base)
+		roseau.add_point(base + normal * cote * randf_range(3.0, 7.0) + Vector2(0, -randf_range(8.0, 16.0)))
+		roseau.width = 2.0
+		roseau.default_color = Color(0.16, 0.36, 0.14)
+		roseau.z_index = -2
+		parent.add_child(roseau)
+
+func creer_mur_segment(parent, pos, direction, longueur, epaisseur = 20.0):
 	var mur = StaticBody2D.new()
 	mur.position = pos
 	mur.rotation = direction.angle()
 	var shape = CollisionShape2D.new()
 	var rect = RectangleShape2D.new()
-	rect.size = Vector2(longueur, 20.0)
+	rect.size = Vector2(longueur, epaisseur)
 	shape.shape = rect
 	mur.add_child(shape)
 	parent.add_child(mur)
@@ -502,6 +668,8 @@ func creer_pont(parent, pos, largeur, direction):
 			Vector2(10.0, 26.0),
 			Color(0.25, 0.15, 0.07)
 		)
+	for cote in [-1, 1]:
+		creer_mur_segment(pont, Vector2(0, cote * 58.0), Vector2.RIGHT, largeur + 100.0, 12.0)
 
 func creer_chemins():
 	for p in 5:
@@ -678,6 +846,9 @@ func est_libre(pos, joueur):
 		return false
 	for rp in rivieres_points:
 		if pos.distance_to(rp) < 110:
+			return false
+	for pont_pos in positions_ponts:
+		if pos.distance_to(pont_pos) < 200.0:
 			return false
 	for p in positions_obstacles:
 		if pos.distance_to(p) < 140:

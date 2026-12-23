@@ -46,7 +46,38 @@ static func fond_pixel(largeur, hauteur, taille_pixel):
 	var img = Image.create(int(ceil(largeur / taille_pixel)), int(ceil(hauteur / taille_pixel)), false, Image.FORMAT_RGBA8)
 	for y in range(img.get_height()):
 		for x in range(img.get_width()):
-			img.set_pixel(x, y, Color(0.06, 0.18, 0.09).lerp(Color(0.10, 0.26, 0.12), randf()))
+			var vague = sin(x * 0.17) + cos(y * 0.13) + sin((x + y) * 0.07)
+			var teinte = clamp(0.5 + vague * 0.12 + randf_range(-0.12, 0.12), 0.0, 1.0)
+			var c = Color(0.08, 0.22, 0.10).lerp(Color(0.18, 0.36, 0.15), teinte)
+			if sin(x * 0.41) * cos(y * 0.37) > 0.72:
+				c = c.darkened(0.08)
+			if int(x / 8) % 2 == 0:
+				c = c.lightened(0.025)
+			if randf() < 0.06:
+				c = c.lightened(0.05)
+			img.set_pixel(x, y, c)
+	var nombre_details = mini(500, int(largeur * hauteur / 14000.0))
+	var fleurs = [Color(1.0, 0.88, 0.35), Color(0.95, 0.60, 0.75), Color(0.85, 0.95, 1.0)]
+	for i in nombre_details:
+		var dx = randi_range(0, img.get_width() - 1)
+		var dy = randi_range(0, img.get_height() - 1)
+		match randi() % 4:
+			0:
+				img.set_pixel(dx, dy, Color(0.24, 0.45, 0.18))
+				if dx + 1 < img.get_width():
+					img.set_pixel(dx + 1, dy, Color(0.32, 0.52, 0.22))
+			1:
+				img.set_pixel(dx, dy, fleurs[randi() % fleurs.size()])
+				if dy > 0:
+					img.set_pixel(dx, dy - 1, Color(0.16, 0.34, 0.12))
+			2:
+				img.set_pixel(dx, dy, Color(0.36, 0.36, 0.30))
+				if dx + 1 < img.get_width() and randf() < 0.5:
+					img.set_pixel(dx + 1, dy, Color(0.28, 0.29, 0.25))
+			3:
+				img.set_pixel(dx, dy, Color(0.20, 0.16, 0.10))
+				if dx + 1 < img.get_width():
+					img.set_pixel(dx + 1, dy, Color(0.27, 0.21, 0.13))
 	var s = Sprite2D.new()
 	s.texture = ImageTexture.create_from_image(img)
 	s.centered = false
@@ -54,31 +85,78 @@ static func fond_pixel(largeur, hauteur, taille_pixel):
 	s.scale = Vector2(taille_pixel, taille_pixel)
 	return s
 
+static func dessiner_ellipse(img: Image, centre: Vector2, rayon: Vector2, couleur: Color):
+	for y in range(maxi(0, int(centre.y - rayon.y)), mini(img.get_height(), int(centre.y + rayon.y) + 1)):
+		for x in range(maxi(0, int(centre.x - rayon.x)), mini(img.get_width(), int(centre.x + rayon.x) + 1)):
+			var d = Vector2((x + 0.5 - centre.x) / rayon.x, (y + 0.5 - centre.y) / rayon.y)
+			if d.length_squared() <= 1.0:
+				img.set_pixel(x, y, couleur)
+
 static func arbre_sprite():
-	var img = Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	var img = Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	for y in range(48):
-		for x in range(48):
-			var d = Vector2(x - 24, y - 22).length()
-			if d < 20:
-				var c = Color(0.08, 0.25, 0.10).lerp(Color(0.20, 0.45, 0.20), randf())
-				if d > 16:
-					c = c.darkened(0.35)
-				img.set_pixel(x, y, c)
-	for y in range(26, 48):
-		for x in range(22, 26):
-			img.set_pixel(x, y, Color(0.35, 0.22, 0.10))
-	return sprite_de_image(img, 3)
+	for y in range(35, 62):
+		for x in range(28, 36):
+			var c = Color(0.25, 0.14, 0.06).lerp(Color(0.48, 0.30, 0.13), randf() * 0.35)
+			if x == 28 or x == 35:
+				c = c.darkened(0.25)
+			img.set_pixel(x, y, c)
+	for i in range(4):
+		img.set_pixel(27 - i, 58 + i % 2, Color(0.30, 0.18, 0.08))
+		img.set_pixel(36 + i, 58 + i % 2, Color(0.30, 0.18, 0.08))
+	dessiner_ellipse(img, Vector2(32, 26), Vector2(24, 21), Color(0.035, 0.12, 0.055))
+	dessiner_ellipse(img, Vector2(17, 28), Vector2(14, 14), Color(0.035, 0.12, 0.055))
+	dessiner_ellipse(img, Vector2(46, 27), Vector2(14, 15), Color(0.035, 0.12, 0.055))
+	dessiner_ellipse(img, Vector2(25, 14), Vector2(14, 12), Color(0.035, 0.12, 0.055))
+	dessiner_ellipse(img, Vector2(42, 15), Vector2(13, 12), Color(0.035, 0.12, 0.055))
+	dessiner_ellipse(img, Vector2(32, 25), Vector2(20, 17), Color(0.07, 0.25, 0.10))
+	dessiner_ellipse(img, Vector2(18, 27), Vector2(11, 11), Color(0.09, 0.29, 0.11))
+	dessiner_ellipse(img, Vector2(45, 26), Vector2(11, 12), Color(0.08, 0.27, 0.10))
+	dessiner_ellipse(img, Vector2(25, 15), Vector2(11, 9), Color(0.10, 0.31, 0.12))
+	dessiner_ellipse(img, Vector2(41, 16), Vector2(10, 9), Color(0.09, 0.29, 0.11))
+	for y in range(5, 45):
+		for x in range(3, 61):
+			var c_feuillage = img.get_pixel(x, y)
+			if c_feuillage.a > 0.0 and randf() < 0.14:
+				if randf() < 0.5:
+					c_feuillage = c_feuillage.lightened(0.10)
+				else:
+					c_feuillage = c_feuillage.darkened(0.10)
+				img.set_pixel(x, y, c_feuillage)
+	dessiner_ellipse(img, Vector2(23, 16), Vector2(10, 7), Color(0.25, 0.48, 0.18))
+	dessiner_ellipse(img, Vector2(39, 17), Vector2(8, 6), Color(0.20, 0.42, 0.16))
+	dessiner_ellipse(img, Vector2(17, 24), Vector2(6, 5), Color(0.22, 0.45, 0.17))
+	return sprite_de_image(img, 2.5)
 
 static func buisson_sprite():
-	var img = Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	var img = Image.create(40, 32, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	for y in range(24):
-		for x in range(24):
-			var d = Vector2(x - 12, y - 13).length()
-			if d < 10:
-				img.set_pixel(x, y, Color(0.08, 0.25, 0.10).lerp(Color(0.20, 0.45, 0.20), randf()))
-	return sprite_de_image(img, 4)
+	dessiner_ellipse(img, Vector2(10, 19), Vector2(12, 12), Color(0.035, 0.13, 0.055))
+	dessiner_ellipse(img, Vector2(30, 19), Vector2(12, 12), Color(0.035, 0.13, 0.055))
+	dessiner_ellipse(img, Vector2(20, 13), Vector2(14, 12), Color(0.035, 0.13, 0.055))
+	dessiner_ellipse(img, Vector2(20, 21), Vector2(16, 10), Color(0.035, 0.13, 0.055))
+	dessiner_ellipse(img, Vector2(11, 18), Vector2(9, 9), Color(0.08, 0.29, 0.11))
+	dessiner_ellipse(img, Vector2(29, 18), Vector2(9, 9), Color(0.09, 0.31, 0.12))
+	dessiner_ellipse(img, Vector2(20, 12), Vector2(11, 9), Color(0.11, 0.34, 0.13))
+	dessiner_ellipse(img, Vector2(20, 20), Vector2(13, 8), Color(0.07, 0.26, 0.10))
+	for y in range(3, 29):
+		for x in range(2, 38):
+			var c_buisson = img.get_pixel(x, y)
+			if c_buisson.a > 0.0 and randf() < 0.16:
+				if randf() < 0.5:
+					c_buisson = c_buisson.lightened(0.12)
+				else:
+					c_buisson = c_buisson.darkened(0.10)
+				img.set_pixel(x, y, c_buisson)
+	dessiner_ellipse(img, Vector2(14, 12), Vector2(6, 4), Color(0.25, 0.48, 0.18))
+	dessiner_ellipse(img, Vector2(27, 14), Vector2(5, 4), Color(0.22, 0.45, 0.17))
+	var fleurs = [Color(1.0, 0.85, 0.25), Color(0.95, 0.55, 0.75), Color(0.85, 0.95, 1.0)]
+	for i in 10:
+		var fx = randi_range(5, 34)
+		var fy = randi_range(7, 23)
+		if img.get_pixel(fx, fy).a > 0.0:
+			img.set_pixel(fx, fy, fleurs[randi() % fleurs.size()])
+	return sprite_de_image(img, 3)
 
 static func objet_sprite(type, taille_pixel = 3):
 	var img = Image.create(16, 16, false, Image.FORMAT_RGBA8)
