@@ -5,6 +5,7 @@ var vies = 5
 var score = 0
 var meilleur_score = 0
 var cle_trouvee = false
+var compagnon_utilise = false
 
 func _ready():
 	charger_score()

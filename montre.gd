@@ -26,10 +26,25 @@ func _ready():
 	for enfant in get_children():
 		if enfant is Sprite2D and enfant.name != "Visuel":
 			enfant.visible = false
+	creer_ombre()
 	creer_visuel()
 	creer_barre_vie()
 	direction_patrouille = Vector2.RIGHT.rotated(randf() * TAU)
 	temps_direction = randf_range(1.5, 3.5)
+
+func creer_ombre():
+	if get_node_or_null("Ombre") != null:
+		return
+	var ombre = Polygon2D.new()
+	ombre.name = "Ombre"
+	var points = PackedVector2Array()
+	for i in range(16):
+		points.append(Vector2(cos(i * TAU / 16.0) * 23.0, sin(i * TAU / 16.0) * 9.0))
+	ombre.polygon = points
+	ombre.color = Color(0.02, 0.05, 0.06, 0.28)
+	ombre.position = Vector2(3, 20)
+	ombre.z_index = -1
+	add_child(ombre)
 
 func configurer_sprite():
 	if sprite_zombie == null:

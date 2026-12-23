@@ -29,7 +29,19 @@ func _ready():
 			enfant.queue_free()
 		elif enfant is CollisionShape2D:
 			enfant.scale = Vector2(1.2, 1.2)
+	creer_ombre()
 	creer_sprite_anime()
+
+func creer_ombre():
+	var ombre = Polygon2D.new()
+	var points = PackedVector2Array()
+	for i in range(16):
+		points.append(Vector2(cos(i * TAU / 16.0) * 25.0, sin(i * TAU / 16.0) * 10.0))
+	ombre.polygon = points
+	ombre.color = Color(0.02, 0.05, 0.06, 0.28)
+	ombre.position = Vector2(4, 22)
+	ombre.z_index = -1
+	add_child(ombre)
 
 func creer_sprite_anime():
 	sprite_anime = Sprite2D.new()

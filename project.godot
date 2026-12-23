@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="parc"
+config/name="The Frenchy"
 run/main_scene="res://parc1.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.svg"

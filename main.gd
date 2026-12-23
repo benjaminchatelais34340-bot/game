@@ -29,8 +29,7 @@ void fragment() {
 
 var menu_layer: CanvasLayer
 var pause_layer: CanvasLayer
-var menu_chien: AnimatedSprite2D
-var menu_tween: Tween
+var menu_chien: Sprite2D
 var positions_obstacles = []
 var label_vies: Label
 var label_niveau: Label
@@ -51,6 +50,7 @@ var icone_cle: Node2D
 
 func _ready():
 	add_to_group("main")
+	y_sort_enabled = true
 	Game.cle_trouvee = false
 	Engine.time_scale = 1.0 + 0.01 * (Game.niveau - 1)
 	zone = Rect2(50, 50, Game.largeur_map() - 100, Game.hauteur_map() - 100)
@@ -68,6 +68,8 @@ func _ready():
 	creer_objet("laser", joueur)
 	creer_objet("attraction", joueur)
 	creer_objet("propulsion", joueur)
+	if not Game.compagnon_utilise:
+		creer_objet("compagnon", joueur)
 	var monstres = get_tree().get_nodes_in_group("monstres")
 	if not monstres.is_empty():
 		var template = monstres[0].duplicate()
@@ -87,6 +89,7 @@ func _ready():
 func _process(delta):
 	temps += delta
 	deplacer_nuages(delta)
+	deplacer_pouvoirs(delta)
 	if is_instance_valid(portail):
 		if is_instance_valid(anneau1):
 			anneau1.rotation = temps * 0.35
@@ -122,6 +125,23 @@ func _process(delta):
 		s.rotation = sin(temps * 2.0 + phase) * 0.16
 		var pulse = 1.0 + sin(temps * 4.0 + phase) * 0.05
 		s.scale = Vector2((1.0 + squash * 0.4) * pulse, (1.0 - squash * 0.4) * pulse)
+
+func deplacer_pouvoirs(delta):
+	for pouvoir in get_tree().get_nodes_in_group("pouvoirs_compagnon"):
+		if not is_instance_valid(pouvoir):
+			continue
+		var direction: Vector2 = pouvoir.get_meta("direction", Vector2.RIGHT)
+		var prochaine_position = pouvoir.position + direction * 35.0 * delta
+		if prochaine_position.x < zone.position.x or prochaine_position.x > zone.end.x or prochaine_position.y < zone.position.y or prochaine_position.y > zone.end.y:
+			direction = -direction
+			prochaine_position = pouvoir.position + direction * 35.0 * delta
+		pouvoir.position = prochaine_position
+		var changement = float(pouvoir.get_meta("changement", 0.0)) - delta
+		if changement <= 0.0:
+			direction = Vector2.RIGHT.rotated(randf() * TAU)
+			changement = randf_range(2.0, 4.0)
+		pouvoir.set_meta("direction", direction)
+		pouvoir.set_meta("changement", changement)
 
 func creer_fond():
 	var sprite = PixelArt.fond_pixel(Game.largeur_map(), Game.hauteur_map(), 8)
@@ -202,6 +222,8 @@ func creer_visuel_objet(type):
 			couleur = Color(0.7, 0.4, 1.0)
 		"propulsion":
 			couleur = Color(0.3, 0.8, 1.0)
+		"compagnon":
+			couleur = Color(1.0, 0.65, 0.80)
 	var halo = Polygon2D.new()
 	halo.polygon = forme_octogone(31.0)
 	halo.color = Color(couleur.r, couleur.g, couleur.b, 0.18)
@@ -274,6 +296,11 @@ func creer_visuel_objet(type):
 			])
 			eclair_interne.color = Color(0.85, 0.97, 1.0)
 			token.add_child(eclair_interne)
+		"compagnon":
+			rect_poly(token, Vector2(-8, -5), Vector2(5, 7), couleur)
+			rect_poly(token, Vector2(-2, -8), Vector2(5, 7), couleur)
+			rect_poly(token, Vector2(5, -5), Vector2(5, 7), couleur)
+			rect_poly(token, Vector2(0, 5), Vector2(17, 10), couleur)
 	rect_poly(token, Vector2(-14, -16), Vector2(6.0, 4.0), Color(1, 1, 1, 0.65))
 	return token
 
@@ -910,6 +937,10 @@ func creer_objet(type, joueur):
 	token.set_meta("squash", 0.0)
 	token.set_meta("phase", randf() * TAU)
 	objet.body_entered.connect(_on_objet_ramasse.bind(objet, type))
+	if type == "compagnon":
+		objet.add_to_group("pouvoirs_compagnon")
+		objet.set_meta("direction", Vector2.RIGHT.rotated(randf() * TAU))
+		objet.set_meta("changement", randf_range(2.0, 4.0))
 	add_child(objet)
 
 func _on_objet_ramasse(corps, objet, type):
@@ -935,6 +966,14 @@ func _on_objet_ramasse(corps, objet, type):
 		"propulsion":
 			corps.activer_boost()
 			effet_propulsion(corps)
+			objet.queue_free()
+		"compagnon":
+			if not Game.compagnon_utilise:
+				Game.compagnon_utilise = true
+				var compagnon = load("res://compagnon.gd").new()
+				compagnon.position = corps.position + Vector2(0, -30)
+				add_child(compagnon)
+				effet_impact(corps.position, Color(1.0, 0.65, 0.80))
 			objet.queue_free()
 
 func impulser_repulsi(joueur):
@@ -1440,25 +1479,14 @@ func style_bouton(bouton: Button):
 	bouton.add_theme_color_override("font_hover_color", Color.WHITE)
 	bouton.add_theme_color_override("font_pressed_color", Color(0.75, 0.95, 0.85))
 
-func creer_chien_menu(parent: CanvasLayer) -> AnimatedSprite2D:
-	var texture = load("res://assets/pitbull_menu_pixel.png") as Texture2D
-	var frames = SpriteFrames.new()
-	frames.add_animation("idle")
-	frames.set_animation_speed("idle", 4.0)
-	frames.set_animation_loop("idle", true)
-	for i in 4:
-		var atlas = AtlasTexture.new()
-		atlas.atlas = texture
-		atlas.region = Rect2(i * 80, 0, 80, 80)
-		frames.add_frame("idle", atlas)
-	var chien = AnimatedSprite2D.new()
-	chien.sprite_frames = frames
-	chien.animation = "idle"
+func creer_chien_menu(parent: CanvasLayer) -> Sprite2D:
+	var chien = load("res://menu_dog.gd").new() as Sprite2D
+	chien.texture = load("res://assets/the_frenchy_menu.png") as Texture2D
 	chien.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	chien.scale = Vector2(2.0, 2.0)
+	chien.scale = Vector2(0.65, 0.65)
 	chien.process_mode = Node.PROCESS_MODE_ALWAYS
+	chien.position = Vector2(360, 500)
 	parent.add_child(chien)
-	chien.play("idle")
 	return chien
 
 func afficher_menu():
@@ -1473,25 +1501,36 @@ func afficher_menu():
 	menu_layer.add_child(fond)
 	var bandeau = ColorRect.new()
 	bandeau.color = Color(0.06, 0.18, 0.16, 0.95)
-	bandeau.position = Vector2(35, 330)
-	bandeau.size = Vector2(650, 350)
+	bandeau.position = Vector2(110, 170)
+	bandeau.size = Vector2(500, 720)
 	menu_layer.add_child(bandeau)
 	var titre = Label.new()
-	titre.text = "LES PARCS\nD'AVENTURE"
-	titre.add_theme_font_size_override("font_size", 48)
+	titre.text = "THE FRENCHY"
+	titre.add_theme_font_size_override("font_size", 64)
 	titre.add_theme_color_override("font_color", Color(1.0, 0.90, 0.60))
 	titre.add_theme_color_override("font_outline_color", Color(0.04, 0.10, 0.12))
 	titre.add_theme_constant_override("outline_size", 8)
-	titre.position = Vector2(60, 390)
-	titre.size = Vector2(360, 160)
+	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titre.position = Vector2(0, 220)
+	titre.size = Vector2(720, 90)
 	menu_layer.add_child(titre)
+	var sous_titre = Label.new()
+	sous_titre.text = "UNE AVENTURE PIXEL"
+	sous_titre.add_theme_font_size_override("font_size", 24)
+	sous_titre.add_theme_color_override("font_color", Color(0.65, 0.90, 0.75))
+	sous_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sous_titre.position = Vector2(0, 325)
+	sous_titre.size = Vector2(720, 40)
+	menu_layer.add_child(sous_titre)
 	menu_chien = creer_chien_menu(menu_layer)
-	menu_chien.position = Vector2(540, 420)
+	menu_chien.position = Vector2(360, 500)
 	var score_label = Label.new()
 	score_label.text = "Meilleur score : " + str(Game.meilleur_score)
 	score_label.add_theme_font_size_override("font_size", 28)
 	score_label.add_theme_color_override("font_color", Color(0.65, 0.90, 0.75))
-	score_label.position = Vector2(70, 585)
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.position = Vector2(0, 650)
+	score_label.size = Vector2(720, 40)
 	menu_layer.add_child(score_label)
 	var bouton = Button.new()
 	bouton.text = "Jouer"
@@ -1509,17 +1548,8 @@ func afficher_menu():
 	indice.position = Vector2(60, 850)
 	indice.size = Vector2(600, 60)
 	menu_layer.add_child(indice)
-	menu_tween = create_tween()
-	menu_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	menu_tween.set_loops()
-	var y_depart = menu_chien.position.y
-	menu_tween.tween_property(menu_chien, "position:y", y_depart - 8.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	menu_tween.tween_property(menu_chien, "position:y", y_depart, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _on_jouer():
-	if menu_tween != null:
-		menu_tween.kill()
-		menu_tween = null
 	if is_instance_valid(menu_layer):
 		menu_layer.queue_free()
 	menu_layer = null
@@ -1579,9 +1609,6 @@ func _on_reprendre():
 
 func game_over():
 	Game.sauvegarder_score()
-	if menu_tween != null:
-		menu_tween.kill()
-		menu_tween = null
 	if is_instance_valid(menu_layer):
 		menu_layer.queue_free()
 	if is_instance_valid(pause_layer):
@@ -1621,10 +1648,8 @@ func _on_retour_menu():
 	Game.vies = 5
 	Game.score = 0
 	Game.cle_trouvee = false
+	Game.compagnon_utilise = false
 	Engine.time_scale = 1.0
-	if menu_tween != null:
-		menu_tween.kill()
-		menu_tween = null
 	if is_instance_valid(menu_layer):
 		menu_layer.queue_free()
 	if is_instance_valid(pause_layer):
