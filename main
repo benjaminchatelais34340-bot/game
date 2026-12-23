@@ -1,0 +1,1369 @@
+extends Node2D
+
+const NB_OBSTACLES = 6
+const RAYON_IMPULSION = 300.0
+const POINTS_REPULSION = 10
+const POINTS_LASER = 25
+const POINTS_ATTRACTION = 15
+const RAYON_ATTRACTION = 500.0
+const VEC_NUAGE = Vector2(70, 25)
+const SHADER_EAU = """
+shader_type canvas_item;
+uniform vec4 eau_couleur : source_color = vec4(0.10, 0.25, 0.45, 1.0);
+void fragment() {
+    float vague_1 = sin((UV.x * 24.0 + UV.y * 16.0) + TIME * 3.0) * 0.5 + 0.5;
+    float vague_2 = sin((UV.x * 12.0 - UV.y * 28.0) + TIME * 2.0) * 0.5 + 0.5;
+    float mousse = smoothstep(0.82, 1.0, vague_1 * vague_2);
+    vec3 couleur = eau_couleur.rgb + vec3(0.08, 0.14, 0.20) * vague_1 * vague_2;
+    couleur += vec3(0.18, 0.22, 0.25) * mousse;
+    COLOR = vec4(couleur, eau_couleur.a);
+}
+"""
+
+var menu_layer: CanvasLayer
+var positions_obstacles = []
+var label_vies: Label
+var label_niveau: Label
+var label_score: Label
+var zone: Rect2
+var temps = 0.0
+var nuages = []
+var portail: Node2D
+var anneau1: Line2D
+var anneau2: Line2D
+var rivieres_points = []
+var materiel_eau_principal: ShaderMaterial
+var texture_blanc_principale: Texture2D
+var transition_en_cours = false
+var icone_cle: Node2D
+
+func _ready():
+	add_to_group("main")
+	Game.cle_trouvee = false
+	Engine.time_scale = 1.0 + 0.01 * (Game.niveau - 1)
+	zone = Rect2(50, 50, Game.largeur_map() - 100, Game.hauteur_map() - 100)
+	var joueur = get_tree().get_first_node_in_group("joueur")
+	creer_fond()
+	creer_limites()
+	creer_rivieres(joueur)
+	creer_chemins()
+	creer_nuages()
+	creer_mares(joueur)
+	creer_obstacles(joueur)
+	creer_coffre(joueur)
+	creer_objet("repulsion", joueur)
+	creer_objet("vie", joueur)
+	creer_objet("laser", joueur)
+	creer_objet("attraction", joueur)
+	creer_objet("propulsion", joueur)
+	var monstres = get_tree().get_nodes_in_group("monstres")
+	var template = monstres[0]
+	for m in monstres:
+		remove_child(m)
+	var nombre = Game.niveau + 2
+	for i in nombre:
+		apparaitre(template, joueur)
+	positionner_sortie()
+	creer_portail()
+	creer_labels()
+	if Game.niveau == 1:
+		afficher_menu()
+
+func _process(delta):
+	temps += delta
+	deplacer_nuages(delta)
+	if is_instance_valid(portail):
+		if is_instance_valid(anneau1):
+			anneau1.rotation = temps * 0.35
+			anneau1.modulate = Color(1, 1, 1, 0.35 + 0.12 * sin(temps * 2.0))
+		if is_instance_valid(anneau2):
+			anneau2.rotation = -temps * 0.25
+			anneau2.modulate = Color(1, 1, 1, 0.25 + 0.10 * sin(temps * 1.7 + 1.0))
+	if is_instance_valid(label_score):
+		label_score.text = "Score : " + str(Game.score)
+	for detail in get_tree().get_nodes_in_group("eau_details"):
+		if is_instance_valid(detail):
+			var phase_eau = float(detail.get_meta("phase", 0.0))
+			var alpha_eau = 0.55 + 0.35 * sin(temps * 3.0 + phase_eau)
+			detail.modulate = Color(1, 1, 1, alpha_eau)
+	for s in get_tree().get_nodes_in_group("objets_visuels"):
+		if not is_instance_valid(s):
+			continue
+		var vy = float(s.get_meta("vy", 0.0))
+		var y = float(s.get_meta("y", 0.0))
+		var squash = float(s.get_meta("squash", 0.0))
+		var phase = float(s.get_meta("phase", 0.0))
+		vy += 1200.0 * delta
+		y += vy * delta
+		if y >= 0.0 and vy > 0.0:
+			y = 0.0
+			vy = -max(abs(vy) * 0.62, 350.0)
+			squash = 1.0
+		squash = max(squash - delta * 4.0, 0.0)
+		s.set_meta("vy", vy)
+		s.set_meta("y", y)
+		s.set_meta("squash", squash)
+		s.position.y = y
+		s.rotation = sin(temps * 2.0 + phase) * 0.16
+		var pulse = 1.0 + sin(temps * 4.0 + phase) * 0.05
+		s.scale = Vector2((1.0 + squash * 0.4) * pulse, (1.0 - squash * 0.4) * pulse)
+
+func creer_fond():
+	var sprite = PixelArt.fond_pixel(Game.largeur_map(), Game.hauteur_map(), 8)
+	sprite.z_index = -10
+	add_child(sprite)
+
+func texture_blanc():
+	if texture_blanc_principale == null:
+		var img = Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		img.set_pixel(0, 0, Color.WHITE)
+		texture_blanc_principale = ImageTexture.create_from_image(img)
+	return texture_blanc_principale
+
+func materiel_eau():
+	if materiel_eau_principal == null:
+		var shader = Shader.new()
+		shader.code = SHADER_EAU
+		materiel_eau_principal = ShaderMaterial.new()
+		materiel_eau_principal.shader = shader
+		materiel_eau_principal.set_shader_parameter("eau_couleur", Color(0.10, 0.25, 0.45, 1.0))
+	return materiel_eau_principal
+
+func eau_sprite(taille):
+	var sprite = Sprite2D.new()
+	sprite.texture = texture_blanc()
+	sprite.centered = true
+	sprite.scale = taille
+	sprite.material = materiel_eau()
+	return sprite
+
+func rect_poly(parent, pos, size, color):
+	var p = Polygon2D.new()
+	p.polygon = PackedVector2Array([
+		Vector2(-size.x / 2.0, -size.y / 2.0),
+		Vector2(size.x / 2.0, -size.y / 2.0),
+		Vector2(size.x / 2.0, size.y / 2.0),
+		Vector2(-size.x / 2.0, size.y / 2.0)
+	])
+	p.color = color
+	p.position = pos
+	parent.add_child(p)
+	return p
+
+func forme_octogone(rayon):
+	return PackedVector2Array([
+		Vector2(-rayon * 0.55, -rayon),
+		Vector2(rayon * 0.55, -rayon),
+		Vector2(rayon, -rayon * 0.55),
+		Vector2(rayon, rayon * 0.55),
+		Vector2(rayon * 0.55, rayon),
+		Vector2(-rayon * 0.55, rayon),
+		Vector2(-rayon, rayon * 0.55),
+		Vector2(-rayon, -rayon * 0.55)
+	])
+
+func creer_anneau(parent, rayon, couleur, largeur):
+	var anneau = Line2D.new()
+	var points = PackedVector2Array()
+	for a in range(0, 361, 12):
+		points.append(Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * rayon)
+	anneau.points = points
+	anneau.width = largeur
+	anneau.default_color = couleur
+	parent.add_child(anneau)
+	return anneau
+
+func creer_visuel_objet(type):
+	var token = Node2D.new()
+	var couleur = Color.WHITE
+	match type:
+		"repulsion":
+			couleur = Color(1.0, 0.85, 0.2)
+		"vie":
+			couleur = Color(0.2, 1.0, 0.4)
+		"laser":
+			couleur = Color(1.0, 0.3, 0.3)
+		"attraction":
+			couleur = Color(0.7, 0.4, 1.0)
+		"propulsion":
+			couleur = Color(0.3, 0.8, 1.0)
+	var halo = Polygon2D.new()
+	halo.polygon = forme_octogone(31.0)
+	halo.color = Color(couleur.r, couleur.g, couleur.b, 0.18)
+	token.add_child(halo)
+	var fond = Polygon2D.new()
+	fond.polygon = forme_octogone(24.0)
+	fond.color = Color(0.035, 0.045, 0.07, 0.98)
+	token.add_child(fond)
+	var contour_points = forme_octogone(24.0)
+	contour_points.append(contour_points[0])
+	var contour = Line2D.new()
+	contour.points = contour_points
+	contour.width = 4.0
+	contour.default_color = couleur
+	token.add_child(contour)
+	match type:
+		"repulsion":
+			creer_anneau(token, 11.0, couleur, 3.0)
+			rect_poly(token, Vector2.ZERO, Vector2(5.0, 5.0), Color.WHITE)
+		"vie":
+			rect_poly(token, Vector2.ZERO, Vector2(8.0, 25.0), couleur)
+			rect_poly(token, Vector2.ZERO, Vector2(25.0, 8.0), couleur)
+			rect_poly(token, Vector2.ZERO, Vector2(4.0, 17.0), Color(0.85, 1.0, 0.85))
+			rect_poly(token, Vector2.ZERO, Vector2(17.0, 4.0), Color(0.85, 1.0, 0.85))
+		"laser":
+			var laser_externe = Line2D.new()
+			laser_externe.points = PackedVector2Array([Vector2(-13, 13), Vector2(13, -13)])
+			laser_externe.width = 7.0
+			laser_externe.default_color = couleur
+			token.add_child(laser_externe)
+			var laser_interne = Line2D.new()
+			laser_interne.points = PackedVector2Array([Vector2(-13, 13), Vector2(13, -13)])
+			laser_interne.width = 3.0
+			laser_interne.default_color = Color(1.0, 0.95, 0.85)
+			token.add_child(laser_interne)
+		"attraction":
+			var aimant = Line2D.new()
+			aimant.points = PackedVector2Array([
+				Vector2(-12, -13),
+				Vector2(-12, 7),
+				Vector2(0, 15),
+				Vector2(12, 7),
+				Vector2(12, -13)
+			])
+			aimant.width = 6.0
+			aimant.default_color = couleur
+			token.add_child(aimant)
+			rect_poly(token, Vector2(-12, -13), Vector2(7.0, 6.0), Color(0.9, 0.85, 1.0))
+			rect_poly(token, Vector2(12, -13), Vector2(7.0, 6.0), Color(0.9, 0.85, 1.0))
+		"propulsion":
+			var eclair = Polygon2D.new()
+			eclair.polygon = PackedVector2Array([
+				Vector2(3, -18),
+				Vector2(-11, 2),
+				Vector2(-2, 2),
+				Vector2(-6, 18),
+				Vector2(13, -5),
+				Vector2(3, -5)
+			])
+			eclair.color = couleur
+			token.add_child(eclair)
+			var eclair_interne = Polygon2D.new()
+			eclair_interne.polygon = PackedVector2Array([
+				Vector2(2, -11),
+				Vector2(-5, 1),
+				Vector2(1, 1),
+				Vector2(-2, 10),
+				Vector2(7, -2),
+				Vector2(1, -2)
+			])
+			eclair_interne.color = Color(0.85, 0.97, 1.0)
+			token.add_child(eclair_interne)
+	rect_poly(token, Vector2(-14, -16), Vector2(6.0, 4.0), Color(1, 1, 1, 0.65))
+	return token
+
+func creer_mares(joueur):
+	var pos = position_libre(joueur)
+	positions_obstacles.append(pos)
+	var taille = Vector2(randf_range(120, 200), randf_range(80, 140))
+	var mare = eau_sprite(taille)
+	mare.position = pos
+	mare.z_index = -4
+	add_child(mare)
+	var demi = taille * 0.5
+	var contour = Line2D.new()
+	contour.points = PackedVector2Array([
+		pos + Vector2(-demi.x, -demi.y),
+		pos + Vector2(demi.x, -demi.y),
+		pos + Vector2(demi.x, demi.y),
+		pos + Vector2(-demi.x, demi.y),
+		pos + Vector2(-demi.x, -demi.y)
+	])
+	contour.width = 8.0
+	contour.default_color = Color(0.20, 0.18, 0.12)
+	contour.z_index = -3
+	add_child(contour)
+	for i in 5:
+		var detail_pos = pos + Vector2(
+			randf_range(-taille.x * 0.35, taille.x * 0.35),
+			randf_range(-taille.y * 0.35, taille.y * 0.35)
+		)
+		var detail = rect_poly(
+			self,
+			detail_pos,
+			Vector2(randf_range(8.0, 18.0), randf_range(4.0, 6.0)),
+			Color(0.35, 0.65, 0.85, 0.65)
+		)
+		detail.z_index = -3
+		detail.add_to_group("eau_details")
+		detail.set_meta("phase", randf() * TAU)
+
+func creer_rivieres(joueur):
+	var nb = mini(Game.niveau - 1, 3)
+	for i in nb:
+		creer_riviere(joueur, i)
+
+func choisir_axe_riviere(joueur, vertical):
+	var extent = Game.largeur_map() if vertical else Game.hauteur_map()
+	var position_joueur = Vector2.ZERO
+	if is_instance_valid(joueur):
+		position_joueur = joueur.position
+	var position_sortie = Game.position_sortie()
+	var axe_joueur = position_joueur.x if vertical else position_joueur.y
+	var axe_sortie = position_sortie.x if vertical else position_sortie.y
+	var meilleur = extent * 0.5
+	var meilleur_score = -1000000.0
+	for fraction in [0.2, 0.35, 0.5, 0.65, 0.8]:
+		var candidate = extent * fraction
+		var score = min(abs(candidate - axe_joueur), abs(candidate - axe_sortie))
+		score += randf_range(0.0, 30.0)
+		if score > meilleur_score:
+			meilleur_score = score
+			meilleur = candidate
+	return meilleur
+
+func creer_riviere(joueur, index):
+	var vertical = index % 2 == 0
+	var largeur_map = Game.largeur_map()
+	var hauteur_map = Game.hauteur_map()
+	var axe_central = choisir_axe_riviere(joueur, vertical)
+	var phase = randf() * TAU
+	var amplitude = randf_range(45.0, 75.0)
+	var points = []
+	var pas = 32.0
+	if vertical:
+		var y_vertical = -80.0
+		while y_vertical <= hauteur_map + 80.0:
+			var x_vertical = axe_central + sin(y_vertical * 0.009 + phase) * amplitude
+			x_vertical += sin(y_vertical * 0.023 + phase * 1.7) * 18.0
+			x_vertical = clamp(x_vertical, 70.0, largeur_map - 70.0)
+			points.append(Vector2(x_vertical, y_vertical))
+			y_vertical += pas
+	else:
+		var x_horizontal = -80.0
+		while x_horizontal <= largeur_map + 80.0:
+			var y_horizontal = axe_central + sin(x_horizontal * 0.009 + phase) * amplitude
+			y_horizontal += sin(x_horizontal * 0.023 + phase * 1.7) * 18.0
+			y_horizontal = clamp(y_horizontal, 70.0, hauteur_map - 70.0)
+			points.append(Vector2(x_horizontal, y_horizontal))
+			x_horizontal += pas
+	if points.size() < 4:
+		return
+	for p in points:
+		rivieres_points.append(p)
+	var index_pont = clampi(int(points.size() * 0.5), 2, points.size() - 3)
+	var riviere = Node2D.new()
+	add_child(riviere)
+	var largeur = 112.0
+	for i in range(points.size() - 1):
+		var a = points[i]
+		var b = points[i + 1]
+		var milieu = (a + b) * 0.5
+		var direction_segment = (b - a).normalized()
+		var longueur = a.distance_to(b) + 14.0
+		var eau = Sprite2D.new()
+		eau.texture = texture_blanc()
+		eau.centered = true
+		eau.scale = Vector2(largeur, longueur)
+		eau.rotation = direction_segment.angle() - PI / 2.0
+		eau.position = milieu
+		eau.material = materiel_eau()
+		eau.z_index = -4
+		riviere.add_child(eau)
+		if i % 2 == 0:
+			creer_details_eau(riviere, a, direction_segment, largeur)
+		var normal = Vector2(-direction_segment.y, direction_segment.x)
+		var pres_pont = milieu.distance_to(points[index_pont]) < 80.0
+		for cote in [-1, 1]:
+			if pres_pont:
+				continue
+			var position_berge = milieu + normal * cote * (largeur * 0.5 + 10.0)
+			creer_mur_segment(riviere, position_berge, direction_segment, longueur)
+			var berge = rect_poly(
+				riviere,
+				position_berge,
+				Vector2(longueur, 18.0),
+				Color(0.20, 0.18, 0.12)
+			)
+			berge.rotation = direction_segment.angle()
+			berge.z_index = -3
+			if randf() < 0.55:
+				var pixel_pos = position_berge
+				pixel_pos += normal * cote * randf_range(-6.0, 6.0)
+				pixel_pos += direction_segment * randf_range(-longueur * 0.4, longueur * 0.4)
+				var pixel = rect_poly(
+					riviere,
+					pixel_pos,
+					Vector2(randf_range(6.0, 14.0), randf_range(4.0, 10.0)),
+					Color(0.28, 0.25, 0.16)
+				)
+				pixel.rotation = direction_segment.angle()
+				pixel.z_index = -3
+	for i in range(1, points.size() - 1):
+		var direction_joint = (points[i + 1] - points[i - 1]).normalized()
+		var joint = Sprite2D.new()
+		joint.texture = texture_blanc()
+		joint.centered = true
+		joint.scale = Vector2(largeur, 40.0)
+		joint.rotation = direction_joint.angle() - PI / 2.0
+		joint.position = points[i]
+		joint.material = materiel_eau()
+		joint.z_index = -4
+		riviere.add_child(joint)
+	var direction_pont = (points[index_pont + 1] - points[index_pont - 1]).normalized()
+	creer_pont(riviere, points[index_pont], largeur, direction_pont)
+
+func creer_details_eau(parent, centre, direction, largeur):
+	var normal = Vector2(-direction.y, direction.x)
+	for i in 2:
+		if randf() < 0.7:
+			var position_detail = centre
+			position_detail += normal * randf_range(-largeur * 0.35, largeur * 0.35)
+			position_detail += direction * randf_range(-12.0, 12.0)
+			var detail = rect_poly(
+				parent,
+				position_detail,
+				Vector2(randf_range(8.0, 20.0), randf_range(3.0, 6.0)),
+				Color(0.35, 0.65, 0.85, 0.65)
+			)
+			detail.rotation = direction.angle()
+			detail.z_index = -3
+			detail.add_to_group("eau_details")
+			detail.set_meta("phase", randf() * TAU)
+
+func creer_mur_segment(parent, pos, direction, longueur):
+	var mur = StaticBody2D.new()
+	mur.position = pos
+	mur.rotation = direction.angle()
+	var shape = CollisionShape2D.new()
+	var rect = RectangleShape2D.new()
+	rect.size = Vector2(longueur, 20.0)
+	shape.shape = rect
+	mur.add_child(shape)
+	parent.add_child(mur)
+
+func creer_pont(parent, pos, largeur, direction):
+	var pont = Node2D.new()
+	pont.position = pos
+	pont.rotation = direction.angle() - PI / 2.0
+	pont.z_index = -2
+	parent.add_child(pont)
+	rect_poly(
+		pont,
+		Vector2.ZERO,
+		Vector2(largeur + 100.0, 120.0),
+		Color(0.20, 0.12, 0.06)
+	)
+	for i in 7:
+		var y_plank = -54.0 + i * 18.0
+		var couleur_plank = Color(0.48, 0.31, 0.15)
+		if i % 2 != 0:
+			couleur_plank = Color(0.40, 0.25, 0.12)
+		rect_poly(
+			pont,
+			Vector2(0, y_plank),
+			Vector2(largeur + 88.0, 14.0),
+			couleur_plank
+		)
+	for x_support in [-largeur * 0.5 - 35.0, largeur * 0.5 + 35.0]:
+		rect_poly(
+			pont,
+			Vector2(x_support, 0),
+			Vector2(12.0, 130.0),
+			Color(0.25, 0.15, 0.07)
+		)
+	rect_poly(
+		pont,
+		Vector2(0, -58),
+		Vector2(largeur + 100.0, 8.0),
+		Color(0.30, 0.18, 0.08)
+	)
+	rect_poly(
+		pont,
+		Vector2(0, 58),
+		Vector2(largeur + 100.0, 8.0),
+		Color(0.30, 0.18, 0.08)
+	)
+	for x_poteau in [
+		-largeur * 0.5 - 35.0,
+		-largeur * 0.5,
+		largeur * 0.5,
+		largeur * 0.5 + 35.0
+	]:
+		rect_poly(
+			pont,
+			Vector2(x_poteau, -58),
+			Vector2(10.0, 26.0),
+			Color(0.25, 0.15, 0.07)
+		)
+		rect_poly(
+			pont,
+			Vector2(x_poteau, 58),
+			Vector2(10.0, 26.0),
+			Color(0.25, 0.15, 0.07)
+		)
+
+func creer_chemins():
+	for p in 5:
+		var x = randf_range(80, Game.largeur_map() - 80)
+		var y = randf_range(80, Game.hauteur_map() - 80)
+		var direction = randi() % 4
+		for i in 60:
+			var terre = Polygon2D.new()
+			terre.polygon = PackedVector2Array([
+				Vector2(-16, -16),
+				Vector2(16, -16),
+				Vector2(16, 16),
+				Vector2(-16, 16)
+			])
+			terre.color = Color(0.20, 0.22, 0.16).lerp(Color(0.28, 0.26, 0.20), randf())
+			terre.position = Vector2(x, y)
+			terre.z_index = -6
+			add_child(terre)
+			if randf() < 0.5:
+				var pierre = Polygon2D.new()
+				pierre.polygon = PackedVector2Array([
+					Vector2(-7, -7),
+					Vector2(7, -7),
+					Vector2(7, 7),
+					Vector2(-7, 7)
+				])
+				pierre.color = Color(0.32, 0.32, 0.30).lerp(Color(0.24, 0.24, 0.22), randf())
+				pierre.position = Vector2(x + randf_range(-6, 6), y + randf_range(-6, 6))
+				pierre.z_index = -5
+				add_child(pierre)
+			if randf() < 0.35:
+				direction = randi() % 4
+			match direction:
+				0:
+					y -= 32
+				1:
+					x += 32
+				2:
+					y += 32
+				3:
+					x -= 32
+			x = clamp(x, 80, Game.largeur_map() - 80)
+			y = clamp(y, 80, Game.hauteur_map() - 80)
+
+func creer_nuages():
+	for i in 2:
+		var nuage = PixelArt.nuage_pixel(Color(0.95, 0.96, 1.0), 0.85)
+		var echelle = randf_range(6.0, 10.0)
+		nuage.scale = Vector2(echelle, echelle)
+		nuage.z_index = 50
+		nuage.position = Vector2(
+			randf_range(0, Game.largeur_map()),
+			randf_range(0, Game.hauteur_map())
+		)
+		add_child(nuage)
+		var ombre = PixelArt.nuage_pixel(Color(0, 0, 0), 0.30)
+		ombre.scale = Vector2(echelle * 1.4, echelle * 0.7)
+		ombre.z_index = -1
+		ombre.position = nuage.position + Vector2(120, 220)
+		add_child(ombre)
+		nuages.append({"nuage": nuage, "ombre": ombre, "attente": 0.0})
+
+func deplacer_nuages(delta):
+	for entree in nuages:
+		var nuage = entree["nuage"]
+		var ombre = entree["ombre"]
+		var attente = entree["attente"]
+		if attente > 0:
+			attente -= delta
+			entree["attente"] = attente
+			if attente <= 0:
+				nuage.visible = true
+				ombre.visible = true
+				ombre.position = nuage.position + Vector2(120, 220)
+			continue
+		nuage.position += VEC_NUAGE * delta
+		ombre.position = nuage.position + Vector2(120, 220)
+		if nuage.position.x > Game.largeur_map() + 300 or nuage.position.y > Game.hauteur_map() + 300:
+			nuage.visible = false
+			ombre.visible = false
+			nuage.position = Vector2(-300, randf_range(0, Game.hauteur_map()))
+			entree["attente"] = randf_range(5.0, 10.0)
+
+func creer_limites():
+	var l = Game.largeur_map()
+	var h = Game.hauteur_map()
+	creer_mur(Rect2(0, 0, l, 30))
+	creer_mur(Rect2(0, h - 30, l, 30))
+	creer_mur(Rect2(0, 0, 30, h))
+	creer_mur(Rect2(l - 30, 0, 30, h))
+	creer_haies(l, h)
+	creer_grillage(l, h)
+
+func creer_mur(zone_mur):
+	var mur = StaticBody2D.new()
+	var shape = CollisionShape2D.new()
+	var rect = RectangleShape2D.new()
+	rect.size = zone_mur.size
+	shape.shape = rect
+	mur.add_child(shape)
+	mur.position = zone_mur.position + zone_mur.size / 2.0
+	add_child(mur)
+
+func creer_haies(l, h):
+	var couleur = Color(0.08, 0.20, 0.10)
+	for x in range(0, int(l), 24):
+		for y in [12, h - 12]:
+			var buisson = Polygon2D.new()
+			var points = PackedVector2Array()
+			for a in range(0, 360, 45):
+				points.append(Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 16)
+			buisson.polygon = points
+			buisson.color = couleur
+			buisson.position = Vector2(x + 12, y)
+			buisson.z_index = 1
+			add_child(buisson)
+	for y in range(0, int(h), 24):
+		for x in [12, l - 12]:
+			var buisson_vertical = Polygon2D.new()
+			var points_vertical = PackedVector2Array()
+			for a in range(0, 360, 45):
+				points_vertical.append(Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 16)
+			buisson_vertical.polygon = points_vertical
+			buisson_vertical.color = couleur
+			buisson_vertical.position = Vector2(x, y + 12)
+			buisson_vertical.z_index = 1
+			add_child(buisson_vertical)
+
+func creer_grillage(l, h):
+	var couleur = Color(0.40, 0.40, 0.42)
+	for x in range(0, int(l), 48):
+		for y in [30, h - 30]:
+			var poteau = Polygon2D.new()
+			poteau.polygon = PackedVector2Array([
+				Vector2(-3, -18),
+				Vector2(3, -18),
+				Vector2(3, 18),
+				Vector2(-3, 18)
+			])
+			poteau.color = couleur
+			poteau.position = Vector2(x + 24, y)
+			poteau.z_index = 2
+			add_child(poteau)
+	for y in [22, h - 22]:
+		var barreau = Polygon2D.new()
+		barreau.polygon = PackedVector2Array([
+			Vector2(0, -2),
+			Vector2(l, -2),
+			Vector2(l, 2),
+			Vector2(0, 2)
+		])
+		barreau.color = couleur
+		barreau.position = Vector2(0, y)
+		barreau.z_index = 2
+		add_child(barreau)
+
+func position_aleatoire():
+	return Vector2(
+		randf_range(zone.position.x, zone.end.x),
+		randf_range(zone.position.y, zone.end.y)
+	)
+
+func position_libre(joueur):
+	for i in 80:
+		var pos = position_aleatoire()
+		if est_libre(pos, joueur):
+			return pos
+	return position_aleatoire()
+
+func est_libre(pos, joueur):
+	if is_instance_valid(joueur) and pos.distance_to(joueur.position) < 200:
+		return false
+	if pos.distance_to(Game.position_sortie()) < 150:
+		return false
+	for rp in rivieres_points:
+		if pos.distance_to(rp) < 110:
+			return false
+	for p in positions_obstacles:
+		if pos.distance_to(p) < 140:
+			return false
+	return true
+
+func apparaitre(template, joueur):
+	var m = template.duplicate()
+	add_child(m)
+	m.creer_barre_vie()
+	m.position = position_libre(joueur)
+
+func creer_obstacles(joueur):
+	for i in NB_OBSTACLES:
+		var pos = position_libre(joueur)
+		positions_obstacles.append(pos)
+		var obstacle = StaticBody2D.new()
+		obstacle.position = pos
+		var shape = CollisionShape2D.new()
+		var circle = CircleShape2D.new()
+		circle.radius = 30
+		shape.shape = circle
+		obstacle.add_child(shape)
+		match i % 2:
+			0:
+				creer_arbre(obstacle)
+			_:
+				creer_buisson(obstacle)
+		add_child(obstacle)
+
+func creer_arbre(obstacle):
+	obstacle.add_child(PixelArt.arbre_sprite())
+
+func creer_buisson(obstacle):
+	obstacle.add_child(PixelArt.buisson_sprite())
+
+func creer_objet(type, joueur):
+	var pos = position_libre(joueur)
+	positions_obstacles.append(pos)
+	var objet = Area2D.new()
+	objet.position = pos
+	var shape = CollisionShape2D.new()
+	var circle = CircleShape2D.new()
+	circle.radius = 24
+	shape.shape = circle
+	objet.add_child(shape)
+	var token = creer_visuel_objet(type)
+	token.z_index = 3
+	objet.add_child(token)
+	token.add_to_group("objets_visuels")
+	token.set_meta("vy", -randf_range(300.0, 500.0))
+	token.set_meta("y", 0.0)
+	token.set_meta("squash", 0.0)
+	token.set_meta("phase", randf() * TAU)
+	objet.body_entered.connect(_on_objet_ramasse.bind(objet, type))
+	add_child(objet)
+
+func _on_objet_ramasse(corps, objet, type):
+	if not corps.is_in_group("joueur"):
+		return
+	match type:
+		"repulsion":
+			impulser_repulsi(corps)
+			effet_onde(corps.position, RAYON_IMPULSION)
+			objet.queue_free()
+		"vie":
+			if Game.vies < 5:
+				Game.vies += 1
+				mettre_a_jour_vies()
+				effet_impact(corps.position, Color(0.3, 1.0, 0.5))
+				objet.queue_free()
+				print("Vie regeneree !")
+		"laser":
+			tir_laser(corps)
+			objet.queue_free()
+		"attraction":
+			attirer_monstre(corps, objet)
+		"propulsion":
+			corps.activer_boost()
+			effet_propulsion(corps)
+			objet.queue_free()
+
+func impulser_repulsi(joueur):
+	for m in get_tree().get_nodes_in_group("monstres"):
+		if not is_instance_valid(m):
+			continue
+		var diff = m.position - joueur.position
+		if diff.length() < RAYON_IMPULSION:
+			var dir = Vector2.RIGHT
+			if diff.length() > 0:
+				dir = diff.normalized()
+			m.stun = 0.6
+			m.velocity = dir * 700
+			m.subir_degats(1, POINTS_REPULSION)
+	print("Impulsion repulsive !")
+
+func effet_onde(centre, rayon):
+	effet_onde_couleur(centre, rayon, Color(1.0, 0.85, 0.25))
+
+func effet_onde_couleur(centre, rayon, couleur):
+	var onde = Node2D.new()
+	onde.position = centre
+	onde.z_index = 20
+	add_child(onde)
+	var tween = create_tween()
+	tween.set_parallel(true)
+	for i in 3:
+		var teinte = Color(couleur.r, couleur.g, couleur.b, 0.85 - i * 0.18)
+		var anneau = creer_anneau(
+			onde,
+			rayon * (1.0 - i * 0.16),
+			teinte,
+			10.0 - i * 2.0
+		)
+		anneau.scale = Vector2(0.08, 0.08)
+		var duree = 0.55 + i * 0.08
+		var delai = i * 0.08
+		tween.tween_property(anneau, "scale", Vector2.ONE, duree)
+		tween.tween_property(anneau, "scale", Vector2.ONE, duree).set_delay(delai)
+		tween.tween_property(anneau, "modulate:a", 0.0, duree).set_delay(delai)
+	var flash = creer_anneau(onde, 38.0, Color(1, 1, 1, 0.9), 8.0)
+	flash.scale = Vector2(0.2, 0.2)
+	tween.tween_property(flash, "scale", Vector2(2.4, 2.4), 0.25)
+	tween.tween_property(flash, "modulate:a", 0.0, 0.25)
+	for i in 18:
+		var particule = Polygon2D.new()
+		var taille = randf_range(3.0, 7.0)
+		particule.polygon = PackedVector2Array([
+			Vector2(-taille, -taille),
+			Vector2(taille, -taille),
+			Vector2(taille, taille),
+			Vector2(-taille, taille)
+		])
+		particule.color = Color(couleur.r, couleur.g, couleur.b, 0.9)
+		onde.add_child(particule)
+		var direction = Vector2.RIGHT.rotated(randf() * TAU)
+		var distance_parcourue = randf_range(rayon * 0.45, rayon)
+		tween.tween_property(
+			particule,
+			"position",
+			direction * distance_parcourue,
+			0.5
+		).set_delay(0.04)
+		tween.tween_property(particule, "modulate:a", 0.0, 0.5).set_delay(0.04)
+	tween.finished.connect(onde.queue_free)
+
+func effet_impact(centre, couleur):
+	var impact = Node2D.new()
+	impact.position = centre
+	impact.z_index = 21
+	add_child(impact)
+	var anneau = creer_anneau(impact, 36.0, couleur, 5.0)
+	anneau.scale = Vector2(0.2, 0.2)
+	var tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(anneau, "scale", Vector2(1.8, 1.8), 0.3)
+	tween.tween_property(anneau, "modulate:a", 0.0, 0.3)
+	for i in 8:
+		var particule = Polygon2D.new()
+		var taille = randf_range(2.0, 5.0)
+		particule.polygon = PackedVector2Array([
+			Vector2(-taille, -taille),
+			Vector2(taille, -taille),
+			Vector2(taille, taille),
+			Vector2(-taille, taille)
+		])
+		particule.color = Color(couleur.r, couleur.g, couleur.b, 0.9)
+		impact.add_child(particule)
+		var direction = Vector2.RIGHT.rotated(randf() * TAU)
+		tween.tween_property(
+			particule,
+			"position",
+			direction * randf_range(25.0, 60.0),
+			0.35
+		)
+		tween.tween_property(particule, "modulate:a", 0.0, 0.35)
+	tween.finished.connect(impact.queue_free)
+
+func creer_laser_ligne(debut, fin, largeur, couleur, parent):
+	var laser = Line2D.new()
+	laser.add_point(debut)
+	laser.add_point(fin)
+	laser.width = largeur
+	laser.default_color = couleur
+	parent.add_child(laser)
+	return laser
+
+func tir_laser(joueur):
+	var monstres = get_tree().get_nodes_in_group("monstres")
+	var cible = null
+	var distance_min = INF
+	for m in monstres:
+		if not is_instance_valid(m):
+			continue
+		var d = m.position.distance_to(joueur.position)
+		if d < distance_min:
+			distance_min = d
+			cible = m
+	if cible == null:
+		return
+	var effet = Node2D.new()
+	add_child(effet)
+	var lignes = []
+	lignes.append(creer_laser_ligne(
+		joueur.position,
+		cible.position,
+		18.0,
+		Color(1.0, 0.1, 0.1, 0.25),
+		effet
+	))
+	lignes.append(creer_laser_ligne(
+		joueur.position,
+		cible.position,
+		10.0,
+		Color(1.0, 0.35, 0.2, 0.75),
+		effet
+	))
+	lignes.append(creer_laser_ligne(
+		joueur.position,
+		cible.position,
+		4.0,
+		Color(1.0, 0.95, 0.8, 1.0),
+		effet
+	))
+	var projectile = Polygon2D.new()
+	projectile.polygon = PackedVector2Array([
+		Vector2(-5, -5),
+		Vector2(5, -5),
+		Vector2(5, 5),
+		Vector2(-5, 5)
+	])
+	projectile.color = Color(1.0, 0.95, 0.8)
+	projectile.position = joueur.position
+	effet.add_child(projectile)
+	var tween = create_tween()
+	tween.set_parallel(true)
+	for laser in lignes:
+		tween.tween_property(laser, "modulate:a", 0.0, 0.35).set_delay(0.08)
+		tween.tween_property(laser, "width", 0.5, 0.35).set_delay(0.08)
+	tween.tween_property(projectile, "position", cible.position, 0.12)
+	tween.tween_property(projectile, "modulate:a", 0.0, 0.12).set_delay(0.12)
+	tween.finished.connect(effet.queue_free)
+	effet_impact(cible.position, Color(1.0, 0.45, 0.2))
+	var diff = cible.position - joueur.position
+	var dir = Vector2.RIGHT
+	if diff.length() > 0:
+		dir = diff.normalized()
+	cible.stun = 0.8
+	cible.velocity = dir * 800
+	cible.subir_degats(1, POINTS_LASER)
+	print("Laser sur le monstre le plus proche !")
+
+func attirer_monstre(joueur, objet):
+	var monstres = get_tree().get_nodes_in_group("monstres")
+	var cible = null
+	var distance_min = RAYON_ATTRACTION
+	for m in monstres:
+		if not is_instance_valid(m):
+			continue
+		var d = m.position.distance_to(joueur.position)
+		if d < distance_min:
+			distance_min = d
+			cible = m
+	if cible == null:
+		print("Aucun monstre a proximite")
+		return
+	var lien = Line2D.new()
+	lien.add_point(joueur.position)
+	lien.add_point(cible.position)
+	lien.width = 6.0
+	lien.default_color = Color(0.7, 0.4, 1.0, 0.9)
+	add_child(lien)
+	var tween_lien = create_tween()
+	tween_lien.tween_property(lien, "modulate:a", 0.0, 0.25)
+	tween_lien.finished.connect(lien.queue_free)
+	effet_impact(cible.position, Color(0.7, 0.4, 1.0))
+	objet.queue_free()
+	var vers_joueur = (joueur.position - cible.position).normalized()
+	cible.position = joueur.position - vers_joueur * 60.0
+	print("Attraction !")
+	await get_tree().create_timer(0.2).timeout
+	if is_instance_valid(cible) and is_instance_valid(joueur):
+		var diff = cible.position - joueur.position
+		var dir = Vector2.RIGHT
+		if diff.length() > 0:
+			dir = diff.normalized()
+		cible.stun = 0.8
+		cible.velocity = dir * 800
+		effet_onde_couleur(cible.position, 180.0, Color(0.7, 0.4, 1.0))
+		cible.subir_degats(1, POINTS_ATTRACTION)
+		print("Repoussement !")
+
+func effet_propulsion(joueur):
+	var effet = Node2D.new()
+	effet.position = joueur.position
+	effet.z_index = 15
+	add_child(effet)
+	var direction = Vector2.DOWN
+	if is_instance_valid(joueur):
+		var vitesse = joueur.velocity
+		if vitesse.length() > 1.0:
+			direction = -vitesse.normalized()
+	var tween = create_tween()
+	tween.set_parallel(true)
+	for i in 10:
+		var ligne = Line2D.new()
+		var offset = Vector2(randf_range(-18, 18), randf_range(-18, 18))
+		var longueur = randf_range(20, 50)
+		ligne.add_point(offset)
+		ligne.add_point(offset + direction * longueur)
+		ligne.width = randf_range(2, 5)
+		ligne.default_color = Color(0.3, 0.8, 1.0, 0.8)
+		effet.add_child(ligne)
+		tween.tween_property(
+			ligne,
+			"position",
+			direction * randf_range(40, 90),
+			0.35
+		)
+		tween.tween_property(ligne, "modulate:a", 0.0, 0.35)
+	tween.finished.connect(effet.queue_free)
+
+func positionner_sortie():
+	var sortie = get_tree().get_first_node_in_group("sortie")
+	if sortie != null:
+		sortie.position = Game.position_sortie()
+
+func creer_portail():
+	var sortie = get_tree().get_first_node_in_group("sortie")
+	if sortie == null:
+		return
+	for enfant in sortie.get_children():
+		if enfant is Sprite2D:
+			enfant.queue_free()
+	portail = Node2D.new()
+	portail.z_index = 1
+	sortie.add_child(portail)
+	var ouverture = Polygon2D.new()
+	var points_ouverture = PackedVector2Array()
+	for a in range(0, 360, 20):
+		points_ouverture.append(Vector2(
+		cos(deg_to_rad(a)) * 40.0,
+		sin(deg_to_rad(a)) * 52.0
+		))
+	ouverture.polygon = points_ouverture
+	ouverture.color = Color(0.015, 0.01, 0.025, 0.98)
+	ouverture.position = Vector2(0, 5)
+	ouverture.z_index = -3
+	portail.add_child(ouverture)
+	anneau1 = Line2D.new()
+	var points_anneau1 = PackedVector2Array()
+	for a in range(0, 361, 20):
+		points_anneau1.append(Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 31.0)
+	anneau1.points = points_anneau1
+	anneau1.position = Vector2(0, 5)
+	anneau1.width = 3.0
+	anneau1.default_color = Color(0.45, 0.20, 0.65, 0.45)
+	anneau1.z_index = -2
+	portail.add_child(anneau1)
+	anneau2 = Line2D.new()
+	var points_anneau2 = PackedVector2Array()
+	for a in range(0, 361, 20):
+		points_anneau2.append(Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 20.0)
+	anneau2.points = points_anneau2
+	anneau2.position = Vector2(0, 5)
+	anneau2.width = 2.0
+	anneau2.default_color = Color(0.20, 0.55, 0.35, 0.35)
+	anneau2.z_index = -2
+	portail.add_child(anneau2)
+	for cote in [-1, 1]:
+		for i in 6:
+			var teinte_pierre = Color(0.20, 0.20, 0.22).lerp(
+				Color(0.32, 0.30, 0.28),
+				randf()
+			)
+			var bloc = rect_poly(
+				portail,
+				Vector2(cote * 54.0 + randf_range(-2.0, 2.0), -48.0 + i * 23.0),
+				Vector2(28.0, 21.0),
+				teinte_pierre
+			)
+			bloc.z_index = 0
+	for i in 9:
+		var angle_arche = PI + float(i) * PI / 8.0
+		var position_arche = Vector2(
+			cos(angle_arche) * 54.0,
+			sin(angle_arche) * 54.0 - 5.0
+		)
+		var teinte_arche = Color(0.18, 0.18, 0.20).lerp(
+			Color(0.30, 0.28, 0.26),
+			randf()
+		)
+		var bloc_arche = rect_poly(
+			portail,
+			position_arche,
+			Vector2(25.0, 20.0),
+			teinte_arche
+		)
+		bloc_arche.rotation = angle_arche + PI / 2.0
+		bloc_arche.z_index = 1
+	var marche_1 = rect_poly(
+		portail,
+		Vector2(0, 76),
+		Vector2(150, 18),
+		Color(0.16, 0.16, 0.18)
+	)
+	marche_1.z_index = 2
+	var marche_2 = rect_poly(
+		portail,
+		Vector2(0, 90),
+		Vector2(172, 14),
+		Color(0.12, 0.12, 0.14)
+	)
+	marche_2.z_index = 2
+	var fissure_gauche = Line2D.new()
+	fissure_gauche.points = PackedVector2Array([
+		Vector2(-58, -35),
+		Vector2(-48, -20),
+		Vector2(-60, -5),
+		Vector2(-50, 12)
+	])
+	fissure_gauche.width = 3.0
+	fissure_gauche.default_color = Color(0.06, 0.06, 0.07)
+	fissure_gauche.z_index = 2
+	portail.add_child(fissure_gauche)
+	var fissure_droite = Line2D.new()
+	fissure_droite.points = PackedVector2Array([
+		Vector2(58, -28),
+		Vector2(48, -12),
+		Vector2(60, 5),
+		Vector2(52, 25)
+	])
+	fissure_droite.width = 3.0
+	fissure_droite.default_color = Color(0.06, 0.06, 0.07)
+	fissure_droite.z_index = 2
+	portail.add_child(fissure_droite)
+	var liane = Line2D.new()
+	liane.points = PackedVector2Array([
+		Vector2(-66, -55),
+		Vector2(-72, -25),
+		Vector2(-62, 0),
+		Vector2(-70, 30),
+		Vector2(-58, 55)
+	])
+	liane.width = 5.0
+	liane.default_color = Color(0.10, 0.25, 0.12)
+	liane.z_index = 3
+	portail.add_child(liane)
+	for i in 8:
+		var position_feuille = Vector2(
+			randf_range(-74.0, -42.0),
+			randf_range(-50.0, 60.0)
+		)
+		var feuille = Polygon2D.new()
+		feuille.polygon = PackedVector2Array([
+			position_feuille + Vector2(0, -5),
+			position_feuille + Vector2(5, 0),
+			position_feuille + Vector2(0, 5),
+			position_feuille + Vector2(-5, 0)
+		])
+		feuille.color = Color(0.12, 0.32, 0.15)
+		feuille.z_index = 3
+		portail.add_child(feuille)
+	for i in 5:
+		var position_pierre = Vector2(
+			randf_range(-85.0, 85.0),
+			randf_range(82.0, 100.0)
+		)
+		var pierre = rect_poly(
+			portail,
+			position_pierre,
+			Vector2(randf_range(10.0, 24.0), randf_range(6.0, 14.0)),
+			Color(0.16, 0.16, 0.17)
+		)
+		pierre.rotation = randf_range(-0.5, 0.5)
+		pierre.z_index = 2
+
+func nom_du_parc(niveau):
+	var noms = [
+		"Le parc d'accueil",
+		"La lisiere brumeuse",
+		"Le vieux verger",
+		"La clairiere abandonnee",
+        "Le sanctuaire des racines"
+	]
+	if niveau >= 1 and niveau <= noms.size():
+		return noms[niveau - 1]
+	return "Parc profond " + str(niveau)
+
+func jouer_transition_niveau(nouveau_niveau: int):
+	if transition_en_cours:
+		return
+	transition_en_cours = true
+	var joueur = get_tree().get_first_node_in_group("joueur")
+	if is_instance_valid(joueur):
+		joueur.process_mode = Node.PROCESS_MODE_DISABLED
+	for monstre in get_tree().get_nodes_in_group("monstres"):
+		if is_instance_valid(monstre):
+			monstre.process_mode = Node.PROCESS_MODE_DISABLED
+	var layer = CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var fond = ColorRect.new()
+	fond.color = Color(0.015, 0.01, 0.03, 0.97)
+	fond.size = Vector2(720, 1280)
+	layer.add_child(fond)
+	var titre = Label.new()
+	titre.text = "PARC " + str(nouveau_niveau)
+	titre.add_theme_font_size_override("font_size", 72)
+	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titre.position = Vector2(0, 450)
+	titre.size = Vector2(720, 100)
+	titre.pivot_offset = Vector2(360, 50)
+	titre.scale = Vector2(0.5, 0.5)
+	layer.add_child(titre)
+	var bouton = Button.new()
+	bouton.text = "Suivant"
+	bouton.add_theme_font_size_override("font_size", 32)
+	bouton.position = Vector2(260, 650)
+	bouton.size = Vector2(200, 60)
+	bouton.pressed.connect(_on_bouton_suivant.bind(nouveau_niveau))
+	layer.add_child(bouton)
+	var tween = create_tween()
+	tween.tween_property(titre, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _on_bouton_suivant(nouveau_niveau: int):
+	Game.niveau = nouveau_niveau
+	Game.cle_trouvee = false
+	get_tree().paused = false
+	get_tree().call_deferred("reload_current_scene")
+	
+func creer_labels():
+	var layer = CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	label_vies = Label.new()
+	label_vies.text = "Vies : " + str(Game.vies)
+	label_vies.position = Vector2(280, 20)
+	label_vies.add_theme_font_size_override("font_size", 40)
+	label_vies.add_to_group("label_vies")
+	layer.add_child(label_vies)
+	label_niveau = Label.new()
+	label_niveau.text = "Parc : " + str(Game.niveau)
+	label_niveau.position = Vector2(520, 20)
+	label_niveau.add_theme_font_size_override("font_size", 40)
+	layer.add_child(label_niveau)
+	label_score = Label.new()
+	label_score.text = "Score : 0"
+	label_score.position = Vector2(20, 20)
+	label_score.add_theme_font_size_override("font_size", 40)
+	layer.add_child(label_score)
+	creer_icone_cle(layer)
+
+func mettre_a_jour_vies():
+	if is_instance_valid(label_vies):
+		label_vies.text = "Vies : " + str(Game.vies)
+
+func afficher_menu():
+	get_tree().paused = true
+	menu_layer = CanvasLayer.new()
+	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(menu_layer)
+	var fond = ColorRect.new()
+	fond.color = Color(0.05, 0.05, 0.05, 0.95)
+	fond.size = Vector2(720, 1280)
+	menu_layer.add_child(fond)
+	var titre = Label.new()
+	titre.text = "Bienvenue dans le jeu des parcs !"
+	titre.add_theme_font_size_override("font_size", 48)
+	titre.position = Vector2(60, 540)
+	menu_layer.add_child(titre)
+	var score_label = Label.new()
+	score_label.text = "Meilleur score : " + str(Game.meilleur_score)
+	score_label.add_theme_font_size_override("font_size", 32)
+	score_label.position = Vector2(60, 620)
+	menu_layer.add_child(score_label)
+	var bouton = Button.new()
+	bouton.text = "Jouer"
+	bouton.add_theme_font_size_override("font_size", 32)
+	bouton.position = Vector2(280, 700)
+	bouton.pressed.connect(_on_jouer)
+	menu_layer.add_child(bouton)
+
+func _on_jouer():
+	get_tree().paused = false
+	menu_layer.queue_free()
+
+func game_over():
+	Game.sauvegarder_score()
+	get_tree().paused = true
+	var layer = CanvasLayer.new()
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var fond = ColorRect.new()
+	fond.color = Color(0.05, 0.05, 0.05, 0.95)
+	fond.size = Vector2(720, 1280)
+	layer.add_child(fond)
+	var titre = Label.new()
+	titre.text = "GAME OVER"
+	titre.add_theme_font_size_override("font_size", 64)
+	titre.position = Vector2(200, 500)
+	layer.add_child(titre)
+	var score_label = Label.new()
+	score_label.text = "Score : " + str(Game.score)
+	score_label.add_theme_font_size_override("font_size", 40)
+	score_label.position = Vector2(250, 600)
+	layer.add_child(score_label)
+	var bouton = Button.new()
+	bouton.text = "Retour au menu"
+	bouton.add_theme_font_size_override("font_size", 32)
+	bouton.position = Vector2(220, 700)
+	bouton.pressed.connect(_on_retour_menu)
+	layer.add_child(bouton)
+
+func _on_retour_menu():
+	Game.sauvegarder_score()
+	Game.niveau = 1
+	Game.vies = 5
+	Game.score = 0
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	get_tree().call_deferred("reload_current_scene")
+	
+func creer_coffre(joueur):
+	var pos = position_libre(joueur)
+	positions_obstacles.append(pos)
+	var coffre = Area2D.new()
+	coffre.position = pos
+	coffre.z_index = 1
+	var shape = CollisionShape2D.new()
+	var rect = RectangleShape2D.new()
+	rect.size = Vector2(48, 36)
+	shape.shape = rect
+	coffre.add_child(shape)
+	rect_poly(coffre, Vector2(0, 4), Vector2(48, 28), Color(0.35, 0.20, 0.08))
+	rect_poly(coffre, Vector2(0, -10), Vector2(48, 12), Color(0.45, 0.28, 0.12))
+	rect_poly(coffre, Vector2(0, 0), Vector2(8, 10), Color(1, 0.85, 0.2))
+	coffre.body_entered.connect(_on_coffre_ouvert.bind(coffre))
+	add_child(coffre)
+	var couvercle = rect_poly(coffre, Vector2(0, -10), Vector2(48, 12), Color(0.45, 0.28, 0.12))
+	couvercle.name = "Couvercle"
+
+func _on_coffre_ouvert(corps, coffre):
+	if not corps.is_in_group("joueur"):
+		return
+	if coffre.get_meta("ouvert", false):
+		return
+	coffre.set_meta("ouvert", true)
+	coffre.set_deferred("monitoring", false)
+	var couvercle = coffre.get_node("Couvercle") as Polygon2D
+	var tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(couvercle, "rotation", -0.9, 0.4)
+	tween.tween_property(couvercle, "position:y", -18.0, 0.4)
+	await get_tree().create_timer(0.4).timeout
+	if not is_instance_valid(coffre):
+		return
+	Game.cle_trouvee = true
+	effet_impact(coffre.position, Color(1, 0.85, 0.2))
+	afficher_cle()
+
+func creer_icone_cle(layer: CanvasLayer):
+	icone_cle = Node2D.new()
+	icone_cle.position = Vector2(560, 1160)
+	icone_cle.visible = false
+	layer.add_child(icone_cle)
+	var anneau_cle = creer_anneau(icone_cle, 12.0, Color(1, 0.85, 0.2), 5.0)
+	anneau_cle.position = Vector2(-12, 0)
+	rect_poly(icone_cle, Vector2(10, 0), Vector2(28, 6), Color(1, 0.85, 0.2))
+	rect_poly(icone_cle, Vector2(20, 6), Vector2(6, 10), Color(1, 0.85, 0.2))
+	var label = Label.new()
+	label.text = "Clé trouvée"
+	label.position = Vector2(-80, 30)
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
+	icone_cle.add_child(label)
+
+func afficher_cle():
+	if not is_instance_valid(icone_cle):
+		return
+	icone_cle.visible = true
+	icone_cle.scale = Vector2(0.2, 0.2)
+	icone_cle.modulate = Color(1, 1, 1, 0)
+	var tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(icone_cle, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(icone_cle, "modulate:a", 1.0, 0.25)
+	tween.tween_property(icone_cle, "rotation", TAU, 0.6)
