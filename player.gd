@@ -49,7 +49,7 @@ func creer_sprite_anime():
 	sprite_anime.hframes = 3
 	sprite_anime.vframes = 8
 	sprite_anime.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_anime.scale = Vector2(1.35, 1.35)
+	sprite_anime.scale = Vector2(1.35, 1.15)
 	sprite_anime.frame = 12
 	add_child(sprite_anime)
 
@@ -70,7 +70,11 @@ func animer_buldog(delta):
 		return
 	var en_mouvement = velocity.length() > 10.0
 	if en_mouvement:
-		direction_animation = velocity.normalized()
+		var direction_cible = velocity.normalized()
+		if direction_animation == Vector2.ZERO:
+			direction_animation = direction_cible
+		else:
+			direction_animation = direction_animation.lerp(direction_cible, clampf(delta * 10.0, 0.0, 1.0)).normalized()
 		temps_animation += delta
 	else:
 		temps_idle += delta
@@ -79,9 +83,9 @@ func animer_buldog(delta):
 		direction = Vector2.DOWN
 	var angle = direction.angle()
 	var ligne = wrapi(int(round((angle + PI / 2.0) / (PI / 4.0))), 0, 8)
-	var image = int(temps_animation * 8.0) % 3 if en_mouvement else int(temps_idle * 2.0) % 3
+	var image = int(temps_animation * 8.0) % 3 if en_mouvement else 0
 	sprite_anime.frame = ligne * 3 + image
-	sprite_anime.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 1.5
+	sprite_anime.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 2.0
 
 func actualiser_camera(delta):
 	if camera == null:
@@ -89,7 +93,7 @@ func actualiser_camera(delta):
 	var en_mouvement = velocity.length() > 40.0
 	var zoom_cible = Vector2(0.92, 0.92) if en_mouvement else Vector2.ONE
 	camera.zoom = camera.zoom.lerp(zoom_cible, clampf(delta * 4.0, 0.0, 1.0))
-	var offset_cible = direction_animation * 18.0 if en_mouvement else Vector2.ZERO
+	var offset_cible = (direction_animation * 18.0 + Vector2(0, 12.0)) if en_mouvement else Vector2(0, 12.0)
 	camera.offset = camera.offset.lerp(offset_cible, clampf(delta * 3.0, 0.0, 1.0))
 
 func _physics_process(delta):

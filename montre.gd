@@ -53,7 +53,7 @@ func configurer_sprite():
 	sprite_zombie.hframes = 3
 	sprite_zombie.vframes = 8
 	sprite_zombie.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_zombie.scale = Vector2(1.2, 1.2)
+	sprite_zombie.scale = Vector2(1.2, 1.0)
 	sprite_zombie.frame = 12
 
 func creer_visuel():
@@ -141,7 +141,11 @@ func animer(delta):
 		return
 	var en_mouvement = velocity.length() > 10.0
 	if en_mouvement:
-		derniere_direction = velocity.normalized()
+		var direction_cible = velocity.normalized()
+		if derniere_direction == Vector2.ZERO:
+			derniere_direction = direction_cible
+		else:
+			derniere_direction = derniere_direction.lerp(direction_cible, clampf(delta * 8.0, 0.0, 1.0)).normalized()
 		temps_animation += delta
 	else:
 		temps_idle += delta
@@ -150,9 +154,9 @@ func animer(delta):
 		direction = Vector2.DOWN
 	var angle = direction.angle()
 	var ligne = wrapi(int(round((angle + PI / 2.0) / (PI / 4.0))), 0, 8)
-	var image = int(temps_animation * 8.0) % 3 if en_mouvement else int(temps_idle * 2.0) % 3
+	var image = int(temps_animation * 8.0) % 3 if en_mouvement else 0
 	sprite_zombie.frame = ligne * 3 + image
-	sprite_zombie.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 1.0
+	sprite_zombie.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 2.0
 
 func _physics_process(delta):
 	if mort:
@@ -185,6 +189,6 @@ func _physics_process(delta):
 			direction_patrouille = Vector2.RIGHT.rotated(randf() * TAU)
 			temps_direction = randf_range(1.5, 3.5)
 		direction = direction_patrouille
-	velocity = direction * vitesse
+	velocity = velocity.move_toward(direction * vitesse, 500.0 * delta)
 	move_and_slide()
 	animer(delta)

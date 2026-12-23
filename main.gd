@@ -913,10 +913,14 @@ func creer_obstacles(joueur):
 		add_child(obstacle)
 
 func creer_arbre(obstacle):
-	obstacle.add_child(PixelArt.arbre_sprite())
+	var arbre = PixelArt.arbre_sprite()
+	arbre.scale.y *= 1.15
+	obstacle.add_child(arbre)
 
 func creer_buisson(obstacle):
-	obstacle.add_child(PixelArt.buisson_sprite())
+	var buisson = PixelArt.buisson_sprite()
+	buisson.scale.y *= 0.9
+	obstacle.add_child(buisson)
 
 func creer_objet(type, joueur):
 	var pos = position_libre(joueur)
@@ -1481,9 +1485,9 @@ func style_bouton(bouton: Button):
 
 func creer_chien_menu(parent: CanvasLayer) -> Sprite2D:
 	var chien = load("res://menu_dog.gd").new() as Sprite2D
-	chien.texture = load("res://assets/the_frenchy_menu.png") as Texture2D
+	chien.texture = load("res://assets/the_frenchy_menu_anim.png") as Texture2D
 	chien.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	chien.scale = Vector2(0.65, 0.65)
+	chien.scale = Vector2(1.3, 1.3)
 	chien.process_mode = Node.PROCESS_MODE_ALWAYS
 	chien.position = Vector2(360, 500)
 	parent.add_child(chien)
