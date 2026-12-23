@@ -37,6 +37,8 @@ var label_score: Label
 var zone: Rect2
 var temps = 0.0
 var nuages = []
+var oiseaux = []
+var prochain_oiseau = 5.0
 var portail: Node2D
 var anneau1: Line2D
 var anneau2: Line2D
@@ -60,8 +62,10 @@ func _ready():
 	creer_rivieres(joueur)
 	creer_chemins()
 	creer_nuages()
+	creer_oiseaux()
 	creer_mares(joueur)
 	creer_obstacles(joueur)
+	creer_decorations_theme()
 	creer_coffre(joueur)
 	creer_objet("repulsion", joueur)
 	creer_objet("vie", joueur)
@@ -89,6 +93,8 @@ func _ready():
 func _process(delta):
 	temps += delta
 	deplacer_nuages(delta)
+	animer_oiseaux(delta)
+	animer_decorations(delta)
 	deplacer_pouvoirs(delta)
 	if is_instance_valid(portail):
 		if is_instance_valid(anneau1):
@@ -143,8 +149,11 @@ func deplacer_pouvoirs(delta):
 		pouvoir.set_meta("direction", direction)
 		pouvoir.set_meta("changement", changement)
 
+func theme_index() -> int:
+	return (Game.niveau - 1) % 5
+
 func creer_fond():
-	var sprite = PixelArt.fond_pixel(Game.largeur_map(), Game.hauteur_map(), 8)
+	var sprite = PixelArt.fond_pixel(Game.largeur_map(), Game.hauteur_map(), 8, theme_index())
 	sprite.z_index = -10
 	add_child(sprite)
 
@@ -705,6 +714,9 @@ func creer_pont(parent, pos, largeur, direction):
 		creer_mur_segment(pont, Vector2(0, cote * 58.0), Vector2.RIGHT, largeur + 100.0, 12.0)
 
 func creer_chemins():
+	var palette = PixelArt.palette_theme(theme_index())
+	var couleur_terre = palette["sol"][2].lerp(palette["tronc"], 0.35)
+	var couleur_pierre = palette["detail"].darkened(0.25)
 	for p in 5:
 		var x = randf_range(80, Game.largeur_map() - 80)
 		var y = randf_range(80, Game.hauteur_map() - 80)
@@ -717,7 +729,7 @@ func creer_chemins():
 				Vector2(16, 16),
 				Vector2(-16, 16)
 			])
-			terre.color = Color(0.20, 0.22, 0.16).lerp(Color(0.28, 0.26, 0.20), randf())
+			terre.color = couleur_terre.lerp(couleur_terre.lightened(0.12), randf())
 			terre.position = Vector2(x, y)
 			terre.z_index = -6
 			add_child(terre)
@@ -729,7 +741,7 @@ func creer_chemins():
 					Vector2(7, 7),
 					Vector2(-7, 7)
 				])
-				pierre.color = Color(0.32, 0.32, 0.30).lerp(Color(0.24, 0.24, 0.22), randf())
+				pierre.color = couleur_pierre.lerp(couleur_pierre.lightened(0.12), randf())
 				pierre.position = Vector2(x + randf_range(-6, 6), y + randf_range(-6, 6))
 				pierre.z_index = -5
 				add_child(pierre)
@@ -785,6 +797,77 @@ func deplacer_nuages(delta):
 			ombre.visible = false
 			nuage.position = Vector2(-300, randf_range(0, Game.hauteur_map()))
 			entree["attente"] = randf_range(5.0, 10.0)
+
+func creer_decorations_theme():
+	var kinds = [
+		["fleur", "fleur", "champignon"],
+		["champignon", "cristal", "fleur"],
+		["pomme", "fleur", "pierre"],
+		["pierre", "racine", "champignon"],
+		["cristal", "racine", "champignon"]
+	]
+	var theme = theme_index()
+	var choix = kinds[theme]
+	for i in 14:
+		var decoration = PixelArt.decoration_sprite(choix[i % choix.size()], theme)
+		decoration.position = position_aleatoire()
+		decoration.z_index = -2 if i % 3 == 0 else 1
+		add_child(decoration)
+		if theme == 1 or theme == 4:
+			decoration.add_to_group("decorations_lumineuses")
+			decoration.set_meta("phase", randf() * TAU)
+
+func animer_decorations(_delta):
+	for decoration in get_tree().get_nodes_in_group("decorations_lumineuses"):
+		if is_instance_valid(decoration):
+			var phase = float(decoration.get_meta("phase", 0.0))
+			decoration.modulate.a = 0.65 + 0.35 * sin(temps * 2.0 + phase)
+
+func creer_oiseaux():
+	for i in 3:
+		var oiseau = PixelArt.oiseau_sprite()
+		oiseau.visible = false
+		oiseau.z_index = 40
+		add_child(oiseau)
+		oiseaux.append({"sprite": oiseau, "actif": false, "direction": 1.0, "vitesse": 90.0, "phase": randf() * TAU, "age": 0.0})
+	prochain_oiseau = randf_range(4.0, 8.0)
+
+func lancer_oiseaux():
+	var joueur = get_tree().get_first_node_in_group("joueur")
+	var centre = zone.get_center()
+	if is_instance_valid(joueur):
+		centre = joueur.global_position
+	var direction = 1.0 if randf() < 0.5 else -1.0
+	for i in oiseaux.size():
+		var entree = oiseaux[i]
+		entree["actif"] = true
+		entree["direction"] = direction
+		entree["vitesse"] = randf_range(75.0, 110.0)
+		entree["age"] = 0.0
+		var sprite = entree["sprite"]
+		sprite.visible = true
+		sprite.flip_h = direction < 0.0
+		sprite.position = centre + Vector2(-direction * randf_range(420.0, 520.0), (i - 1) * 38.0 + randf_range(-35.0, 35.0))
+
+func animer_oiseaux(delta):
+	var actifs = 0
+	for entree in oiseaux:
+		var sprite = entree["sprite"]
+		if not entree["actif"]:
+			continue
+		actifs += 1
+		entree["age"] = float(entree["age"]) + delta
+		sprite.position += Vector2(entree["direction"] * entree["vitesse"] * delta, sin(temps * 3.0 + entree["phase"]) * 12.0 * delta)
+		sprite.frame = int(temps * 8.0 + entree["phase"]) % 2
+		var joueur = get_tree().get_first_node_in_group("joueur")
+		if float(entree["age"]) > 8.0 or (is_instance_valid(joueur) and abs(sprite.position.x - joueur.global_position.x) > 650.0):
+			entree["actif"] = false
+			sprite.visible = false
+	if actifs == 0:
+		prochain_oiseau -= delta
+		if prochain_oiseau <= 0.0:
+			lancer_oiseaux()
+			prochain_oiseau = randf_range(8.0, 14.0)
 
 func creer_limites():
 	var l = Game.largeur_map()
@@ -913,13 +996,11 @@ func creer_obstacles(joueur):
 		add_child(obstacle)
 
 func creer_arbre(obstacle):
-	var arbre = PixelArt.arbre_sprite()
-	arbre.scale.y *= 1.15
+	var arbre = PixelArt.arbre_sprite(theme_index())
 	obstacle.add_child(arbre)
 
 func creer_buisson(obstacle):
-	var buisson = PixelArt.buisson_sprite()
-	buisson.scale.y *= 0.9
+	var buisson = PixelArt.buisson_sprite(theme_index())
 	obstacle.add_child(buisson)
 
 func creer_objet(type, joueur):

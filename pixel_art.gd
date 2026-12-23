@@ -42,42 +42,80 @@ static func sprite_de_image(img, taille_pixel):
 	s.add_child(ombre)
 	return s
 
-static func fond_pixel(largeur, hauteur, taille_pixel):
+static func palette_theme(theme: int) -> Dictionary:
+	var palettes = [
+		{
+			"sol": [Color(0.20, 0.43, 0.22), Color(0.35, 0.62, 0.28), Color(0.15, 0.32, 0.20)],
+			"feuillage": [Color(0.06, 0.20, 0.15), Color(0.16, 0.45, 0.25), Color(0.35, 0.68, 0.32), Color(0.62, 0.82, 0.38)],
+			"tronc": Color(0.35, 0.22, 0.14),
+			"detail": Color(1.0, 0.84, 0.32)
+		},
+		{
+			"sol": [Color(0.20, 0.32, 0.32), Color(0.31, 0.47, 0.40), Color(0.14, 0.25, 0.29)],
+			"feuillage": [Color(0.10, 0.20, 0.23), Color(0.25, 0.43, 0.39), Color(0.46, 0.65, 0.50), Color(0.72, 0.84, 0.62)],
+			"tronc": Color(0.27, 0.28, 0.25),
+			"detail": Color(0.62, 0.90, 0.72)
+		},
+		{
+			"sol": [Color(0.43, 0.31, 0.18), Color(0.60, 0.43, 0.22), Color(0.32, 0.25, 0.18)],
+			"feuillage": [Color(0.28, 0.12, 0.12), Color(0.65, 0.28, 0.16), Color(0.88, 0.52, 0.20), Color(0.98, 0.78, 0.32)],
+			"tronc": Color(0.34, 0.20, 0.14),
+			"detail": Color(0.95, 0.42, 0.20)
+		},
+		{
+			"sol": [Color(0.28, 0.31, 0.27), Color(0.39, 0.42, 0.34), Color(0.20, 0.24, 0.23)],
+			"feuillage": [Color(0.12, 0.18, 0.16), Color(0.27, 0.36, 0.27), Color(0.43, 0.49, 0.34), Color(0.62, 0.62, 0.43)],
+			"tronc": Color(0.27, 0.23, 0.20),
+			"detail": Color(0.65, 0.67, 0.55)
+		},
+		{
+			"sol": [Color(0.15, 0.25, 0.29), Color(0.23, 0.38, 0.36), Color(0.10, 0.18, 0.25)],
+			"feuillage": [Color(0.10, 0.16, 0.25), Color(0.20, 0.38, 0.39), Color(0.32, 0.62, 0.51), Color(0.55, 0.90, 0.65)],
+			"tronc": Color(0.25, 0.20, 0.30),
+			"detail": Color(0.45, 0.95, 0.72)
+		}
+	]
+	return palettes[theme % palettes.size()]
+
+static func fond_pixel(largeur, hauteur, taille_pixel, theme = 0):
 	var img = Image.create(int(ceil(largeur / taille_pixel)), int(ceil(hauteur / taille_pixel)), false, Image.FORMAT_RGBA8)
+	var palette = palette_theme(theme)
+	var sols = palette["sol"]
 	for y in range(img.get_height()):
 		for x in range(img.get_width()):
 			var vague = sin(x * 0.17) + cos(y * 0.13) + sin((x + y) * 0.07)
 			var teinte = clamp(0.5 + vague * 0.12 + randf_range(-0.12, 0.12), 0.0, 1.0)
-			var c = Color(0.10, 0.28, 0.12).lerp(Color(0.24, 0.48, 0.18), teinte)
-			if sin(x * 0.41) * cos(y * 0.37) > 0.72:
-				c = c.darkened(0.08)
-			if int(x / 8) % 2 == 0:
+			var c = sols[0].lerp(sols[1], teinte)
+			if sin(x * 0.41) * cos(y * 0.37) > 0.72 or (int(x / 4) + int(y / 4)) % 9 == 0:
+				c = sols[2]
+			if int(x / 4) % 2 == 0:
 				c = c.lightened(0.025)
-			if randf() < 0.06:
-				c = c.lightened(0.05)
 			img.set_pixel(x, y, c)
-	var nombre_details = mini(500, int(largeur * hauteur / 14000.0))
-	var fleurs = [Color(1.0, 0.88, 0.35), Color(0.95, 0.60, 0.75), Color(0.85, 0.95, 1.0)]
+	var nombre_details = mini(650, int(largeur * hauteur / 11000.0))
 	for i in nombre_details:
 		var dx = randi_range(0, img.get_width() - 1)
 		var dy = randi_range(0, img.get_height() - 1)
-		match randi() % 4:
+		match theme % 5:
 			0:
-				img.set_pixel(dx, dy, Color(0.24, 0.45, 0.18))
+				img.set_pixel(dx, dy, palette["detail"])
 				if dx + 1 < img.get_width():
-					img.set_pixel(dx + 1, dy, Color(0.32, 0.52, 0.22))
+					img.set_pixel(dx + 1, dy, Color(0.95, 0.55, 0.65))
 			1:
-				img.set_pixel(dx, dy, fleurs[randi() % fleurs.size()])
-				if dy > 0:
-					img.set_pixel(dx, dy - 1, Color(0.16, 0.34, 0.12))
+				img.set_pixel(dx, dy, palette["detail"])
+				if randf() < 0.35 and dx + 1 < img.get_width():
+					img.set_pixel(dx + 1, dy, Color(0.40, 0.65, 0.58))
 			2:
-				img.set_pixel(dx, dy, Color(0.36, 0.36, 0.30))
-				if dx + 1 < img.get_width() and randf() < 0.5:
-					img.set_pixel(dx + 1, dy, Color(0.28, 0.29, 0.25))
+				img.set_pixel(dx, dy, palette["detail"])
+				if dy + 1 < img.get_height():
+					img.set_pixel(dx, dy + 1, Color(0.55, 0.30, 0.16))
 			3:
-				img.set_pixel(dx, dy, Color(0.20, 0.16, 0.10))
+				img.set_pixel(dx, dy, palette["detail"])
 				if dx + 1 < img.get_width():
-					img.set_pixel(dx + 1, dy, Color(0.27, 0.21, 0.13))
+					img.set_pixel(dx + 1, dy, Color(0.45, 0.47, 0.40))
+			4:
+				img.set_pixel(dx, dy, palette["detail"])
+				if randf() < 0.5 and dy > 0:
+					img.set_pixel(dx, dy - 1, Color(0.30, 0.65, 0.55))
 	var s = Sprite2D.new()
 	s.texture = ImageTexture.create_from_image(img)
 	s.centered = false
@@ -92,71 +130,142 @@ static func dessiner_ellipse(img: Image, centre: Vector2, rayon: Vector2, couleu
 			if d.length_squared() <= 1.0:
 				img.set_pixel(x, y, couleur)
 
-static func arbre_sprite():
-	var img = Image.create(64, 64, false, Image.FORMAT_RGBA8)
+static func arbre_sprite(theme = 0):
+	var img = Image.create(32, 40, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	for y in range(35, 62):
-		for x in range(28, 36):
-			var c = Color(0.25, 0.14, 0.06).lerp(Color(0.48, 0.30, 0.13), randf() * 0.35)
-			if x == 28 or x == 35:
-				c = c.darkened(0.25)
-			img.set_pixel(x, y, c)
-	for i in range(4):
-		img.set_pixel(27 - i, 58 + i % 2, Color(0.30, 0.18, 0.08))
-		img.set_pixel(36 + i, 58 + i % 2, Color(0.30, 0.18, 0.08))
-	dessiner_ellipse(img, Vector2(32, 26), Vector2(24, 21), Color(0.035, 0.12, 0.055))
-	dessiner_ellipse(img, Vector2(17, 28), Vector2(14, 14), Color(0.035, 0.12, 0.055))
-	dessiner_ellipse(img, Vector2(46, 27), Vector2(14, 15), Color(0.035, 0.12, 0.055))
-	dessiner_ellipse(img, Vector2(25, 14), Vector2(14, 12), Color(0.035, 0.12, 0.055))
-	dessiner_ellipse(img, Vector2(42, 15), Vector2(13, 12), Color(0.035, 0.12, 0.055))
-	dessiner_ellipse(img, Vector2(32, 25), Vector2(20, 17), Color(0.07, 0.25, 0.10))
-	dessiner_ellipse(img, Vector2(18, 27), Vector2(11, 11), Color(0.09, 0.29, 0.11))
-	dessiner_ellipse(img, Vector2(45, 26), Vector2(11, 12), Color(0.08, 0.27, 0.10))
-	dessiner_ellipse(img, Vector2(25, 15), Vector2(11, 9), Color(0.10, 0.31, 0.12))
-	dessiner_ellipse(img, Vector2(41, 16), Vector2(10, 9), Color(0.09, 0.29, 0.11))
-	for y in range(5, 45):
-		for x in range(3, 61):
-			var c_feuillage = img.get_pixel(x, y)
-			if c_feuillage.a > 0.0 and randf() < 0.14:
-				if randf() < 0.5:
-					c_feuillage = c_feuillage.lightened(0.10)
-				else:
-					c_feuillage = c_feuillage.darkened(0.10)
-				img.set_pixel(x, y, c_feuillage)
-	dessiner_ellipse(img, Vector2(23, 16), Vector2(10, 7), Color(0.25, 0.48, 0.18))
-	dessiner_ellipse(img, Vector2(39, 17), Vector2(8, 6), Color(0.20, 0.42, 0.16))
-	dessiner_ellipse(img, Vector2(17, 24), Vector2(6, 5), Color(0.22, 0.45, 0.17))
-	return sprite_de_image(img, 2.5)
+	var palette = palette_theme(theme)
+	var feuilles = palette["feuillage"]
+	var tronc = palette["tronc"]
+	img.fill_rect(Rect2i(13, 23, 7, 15), Color(0.10, 0.10, 0.12))
+	img.fill_rect(Rect2i(14, 24, 5, 13), tronc)
+	img.fill_rect(Rect2i(15, 25, 2, 10), tronc.lightened(0.16))
+	img.fill_rect(Rect2i(9, 36, 6, 3), Color(0.10, 0.10, 0.12))
+	img.fill_rect(Rect2i(18, 36, 6, 3), Color(0.10, 0.10, 0.12))
+	img.fill_rect(Rect2i(10, 36, 5, 2), tronc)
+	img.fill_rect(Rect2i(18, 36, 5, 2), tronc)
+	var blocs = [
+		Rect2i(10, 2, 12, 6),
+		Rect2i(6, 6, 20, 8),
+		Rect2i(3, 11, 26, 10),
+		Rect2i(6, 19, 20, 6)
+	]
+	for bloc in blocs:
+		img.fill_rect(Rect2i(bloc.position - Vector2i(1, 1), bloc.size + Vector2i(2, 2)), feuilles[0])
+		img.fill_rect(bloc, feuilles[1])
+		img.fill_rect(Rect2i(bloc.position + Vector2i(1, 1), Vector2i(bloc.size.x - 2, 2)), feuilles[2])
+		img.fill_rect(Rect2i(bloc.position + Vector2i(1, 1), Vector2i(2, bloc.size.y - 2)), feuilles[2])
+		img.fill_rect(Rect2i(bloc.position + Vector2i(1, bloc.size.y - 2), Vector2i(bloc.size.x - 2, 1)), feuilles[0])
+	for i in 34:
+		var x = randi_range(4, 27)
+		var y = randi_range(4, 23)
+		if img.get_pixel(x, y).a > 0.0:
+			var couleur = feuilles[3] if randf() < 0.42 else feuilles[2]
+			img.fill_rect(Rect2i(x, y, 2, 2), couleur)
+	if theme % 5 == 2:
+		for i in 7:
+			var x = randi_range(6, 25)
+			var y = randi_range(8, 21)
+			if img.get_pixel(x, y).a > 0.0:
+				img.fill_rect(Rect2i(x, y, 2, 2), Color(0.95, 0.30, 0.20))
+	if theme % 5 == 4:
+		for i in 5:
+			var x = randi_range(6, 25)
+			var y = randi_range(8, 22)
+			if img.get_pixel(x, y).a > 0.0:
+				img.set_pixel(x, y, palette["detail"])
+	return sprite_de_image(img, 4.0)
 
-static func buisson_sprite():
-	var img = Image.create(40, 32, false, Image.FORMAT_RGBA8)
+static func buisson_sprite(theme = 0):
+	var img = Image.create(24, 20, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	dessiner_ellipse(img, Vector2(10, 19), Vector2(12, 12), Color(0.035, 0.13, 0.055))
-	dessiner_ellipse(img, Vector2(30, 19), Vector2(12, 12), Color(0.035, 0.13, 0.055))
-	dessiner_ellipse(img, Vector2(20, 13), Vector2(14, 12), Color(0.035, 0.13, 0.055))
-	dessiner_ellipse(img, Vector2(20, 21), Vector2(16, 10), Color(0.035, 0.13, 0.055))
-	dessiner_ellipse(img, Vector2(11, 18), Vector2(9, 9), Color(0.08, 0.29, 0.11))
-	dessiner_ellipse(img, Vector2(29, 18), Vector2(9, 9), Color(0.09, 0.31, 0.12))
-	dessiner_ellipse(img, Vector2(20, 12), Vector2(11, 9), Color(0.11, 0.34, 0.13))
-	dessiner_ellipse(img, Vector2(20, 20), Vector2(13, 8), Color(0.07, 0.26, 0.10))
-	for y in range(3, 29):
-		for x in range(2, 38):
-			var c_buisson = img.get_pixel(x, y)
-			if c_buisson.a > 0.0 and randf() < 0.16:
-				if randf() < 0.5:
-					c_buisson = c_buisson.lightened(0.12)
-				else:
-					c_buisson = c_buisson.darkened(0.10)
-				img.set_pixel(x, y, c_buisson)
-	dessiner_ellipse(img, Vector2(14, 12), Vector2(6, 4), Color(0.25, 0.48, 0.18))
-	dessiner_ellipse(img, Vector2(27, 14), Vector2(5, 4), Color(0.22, 0.45, 0.17))
-	var fleurs = [Color(1.0, 0.85, 0.25), Color(0.95, 0.55, 0.75), Color(0.85, 0.95, 1.0)]
-	for i in 10:
-		var fx = randi_range(5, 34)
-		var fy = randi_range(7, 23)
-		if img.get_pixel(fx, fy).a > 0.0:
-			img.set_pixel(fx, fy, fleurs[randi() % fleurs.size()])
-	return sprite_de_image(img, 3)
+	var palette = palette_theme(theme)
+	var feuilles = palette["feuillage"]
+	var blocs = [Rect2i(3, 7, 18, 10), Rect2i(6, 3, 12, 8), Rect2i(1, 11, 22, 6)]
+	for bloc in blocs:
+		img.fill_rect(Rect2i(bloc.position - Vector2i(1, 1), bloc.size + Vector2i(2, 2)), feuilles[0])
+		img.fill_rect(bloc, feuilles[1])
+		img.fill_rect(Rect2i(bloc.position + Vector2i(1, 1), Vector2i(bloc.size.x - 2, 2)), feuilles[2])
+	for i in 12:
+		var x = randi_range(3, 20)
+		var y = randi_range(5, 15)
+		if img.get_pixel(x, y).a > 0.0:
+			img.fill_rect(Rect2i(x, y, 2, 2), feuilles[3] if randf() < 0.45 else feuilles[2])
+	for i in 5:
+		var x = randi_range(4, 19)
+		var y = randi_range(5, 13)
+		if img.get_pixel(x, y).a > 0.0:
+			img.set_pixel(x, y, palette["detail"])
+	return sprite_de_image(img, 4.0)
+
+static func decoration_sprite(kind: String, theme: int):
+	var img = Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var palette = palette_theme(theme)
+	match kind:
+		"fleur":
+			img.fill_rect(Rect2i(7, 7, 2, 8), Color(0.16, 0.38, 0.20))
+			img.fill_rect(Rect2i(5, 4, 6, 5), Color(0.20, 0.20, 0.25))
+			img.fill_rect(Rect2i(6, 3, 4, 6), palette["detail"])
+			img.fill_rect(Rect2i(4, 5, 8, 3), palette["detail"])
+			img.fill_rect(Rect2i(7, 5, 2, 2), Color(1.0, 0.95, 0.65))
+		"champignon":
+			img.fill_rect(Rect2i(6, 7, 4, 7), Color(0.30, 0.25, 0.25))
+			img.fill_rect(Rect2i(7, 7, 2, 6), Color(0.85, 0.78, 0.62))
+			img.fill_rect(Rect2i(3, 4, 10, 5), Color(0.20, 0.16, 0.24))
+			img.fill_rect(Rect2i(4, 3, 8, 5), palette["detail"])
+			img.fill_rect(Rect2i(6, 4, 2, 2), Color(0.95, 0.95, 0.82))
+			img.fill_rect(Rect2i(10, 6, 2, 2), Color(0.95, 0.95, 0.82))
+		"pomme":
+			img.fill_rect(Rect2i(4, 5, 8, 9), Color(0.20, 0.12, 0.12))
+			img.fill_rect(Rect2i(5, 6, 6, 7), Color(0.90, 0.25, 0.20))
+			img.fill_rect(Rect2i(6, 6, 2, 2), Color(1.0, 0.55, 0.30))
+			img.fill_rect(Rect2i(8, 2, 2, 4), Color(0.30, 0.20, 0.12))
+			img.fill_rect(Rect2i(9, 2, 4, 2), Color(0.25, 0.55, 0.25))
+		"pierre":
+			img.fill_rect(Rect2i(3, 7, 10, 7), Color(0.16, 0.18, 0.20))
+			img.fill_rect(Rect2i(4, 5, 8, 8), palette["detail"])
+			img.fill_rect(Rect2i(5, 5, 5, 2), palette["detail"].lightened(0.18))
+			img.fill_rect(Rect2i(4, 11, 8, 2), palette["detail"].darkened(0.18))
+		"cristal":
+			img.fill_rect(Rect2i(7, 1, 2, 14), Color(0.12, 0.16, 0.28))
+			img.fill_rect(Rect2i(4, 4, 8, 9), Color(0.12, 0.16, 0.28))
+			img.fill_rect(Rect2i(6, 2, 4, 11), palette["detail"])
+			img.fill_rect(Rect2i(5, 5, 6, 6), palette["detail"].lightened(0.20))
+			img.fill_rect(Rect2i(7, 3, 2, 7), Color(0.85, 1.0, 0.85))
+		"racine":
+			img.fill_rect(Rect2i(2, 7, 12, 3), Color(0.12, 0.12, 0.18))
+			img.fill_rect(Rect2i(3, 7, 10, 1), palette["tronc"])
+			img.fill_rect(Rect2i(6, 3, 3, 10), palette["tronc"])
+			img.fill_rect(Rect2i(9, 5, 5, 2), palette["detail"])
+			img.fill_rect(Rect2i(3, 10, 4, 2), palette["detail"])
+	return sprite_de_image(img, 3.0)
+
+static func oiseau_sprite():
+	var img = Image.create(32, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var dark = Color(0.10, 0.16, 0.22)
+	var light = Color(0.65, 0.80, 0.78)
+	for frame in range(2):
+		var ox = frame * 16
+		img.fill_rect(Rect2i(ox + 6, 7, 6, 4), dark)
+		img.fill_rect(Rect2i(ox + 10, 6, 3, 3), dark)
+		img.fill_rect(Rect2i(ox + 13, 7, 2, 1), Color(0.95, 0.72, 0.25))
+		if frame == 0:
+			img.fill_rect(Rect2i(ox + 3, 3, 4, 4), light)
+			img.fill_rect(Rect2i(ox + 5, 5, 4, 3), dark)
+			img.fill_rect(Rect2i(ox + 9, 2, 4, 4), light)
+			img.fill_rect(Rect2i(ox + 9, 5, 4, 3), dark)
+		else:
+			img.fill_rect(Rect2i(ox + 3, 10, 4, 3), light)
+			img.fill_rect(Rect2i(ox + 5, 8, 4, 3), dark)
+			img.fill_rect(Rect2i(ox + 9, 10, 4, 3), light)
+			img.fill_rect(Rect2i(ox + 9, 8, 4, 3), dark)
+	var sprite = Sprite2D.new()
+	sprite.texture = ImageTexture.create_from_image(img)
+	sprite.hframes = 2
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.scale = Vector2(2.0, 2.0)
+	return sprite
 
 static func objet_sprite(type, taille_pixel = 3):
 	var img = Image.create(16, 16, false, Image.FORMAT_RGBA8)
