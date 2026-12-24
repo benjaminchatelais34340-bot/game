@@ -158,15 +158,15 @@ func _process(delta: float) -> void:
 	for v in villageois:
 		if is_instance_valid(v) and v.est_actif():
 			v.deplacer(delta, LARG, HAUT)
-				if v.arrive():
-					if v.batiment_cible.get("boulangerie", false):
-						v.fade_out()
-					else:
-						v.cible_batiment(batiments[randi() % batiments.size()])
-			else:
-					v.queue_free()
-					villageois.erase(v)
-					if villageois.size() < nb_villageois():
+			if v.arrive():
+				if v.batiment_cible.get("boulangerie", false):
+					v.fade_out()
+				else:
+					v.cible_batiment(batiments[randi() % batiments.size()])
+		else:
+				v.queue_free()
+				villageois.erase(v)
+				if villageois.size() < nb_villageois():
 						apparaitre_villageois()
 
 func _unhandled_input(event: InputEvent) -> void:
