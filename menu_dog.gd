@@ -23,7 +23,8 @@ func _ready():
 	bulle.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55))
 	bulle.add_theme_color_override("font_outline_color", Color(0.05, 0.10, 0.12))
 	bulle.add_theme_constant_override("outline_size", 4)
-	bulle.position = Vector2(65, -95)
+	bulle.scale = Vector2(1.0 / echelle_depart.x, 1.0 / echelle_depart.y)
+	bulle.position = Vector2(18, -28)
 	bulle.visible = false
 	add_child(bulle)
 

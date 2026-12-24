@@ -5,6 +5,7 @@ const VITESSE_PATROUILLE = 55.0
 const RAYON_VISION = 420.0
 const MAX_VIE = 3
 const PORTEE_ATTAQUE = 54.0
+const TEXTURE_MARCHE = preload("res://assets/dogs8/zombie_walk.png")
 
 var stun = 0.0
 var vie = MAX_VIE
@@ -47,16 +48,17 @@ func creer_ombre():
 	add_child(ombre)
 
 func texture_direction(ligne: int, image: int) -> Texture2D:
-	return load("res://assets/dogs/zombie_%d_%d.png" % [ligne, image]) as Texture2D
+	return TEXTURE_MARCHE
 
 func configurer_sprite():
 	if sprite_zombie == null:
 		return
-	sprite_zombie.texture = texture_direction(4, 0)
-	sprite_zombie.hframes = 1
-	sprite_zombie.vframes = 1
+	sprite_zombie.texture = TEXTURE_MARCHE
+	sprite_zombie.hframes = 4
+	sprite_zombie.vframes = 8
+	sprite_zombie.frame_coords = Vector2i(0, 4)
 	sprite_zombie.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_zombie.scale = Vector2(0.10, 0.10)
+	sprite_zombie.scale = Vector2(2.0, 2.0)
 
 func creer_visuel():
 	var existant = get_node_or_null("Visuel")
@@ -156,9 +158,10 @@ func animer(delta):
 		direction = Vector2.DOWN
 	var angle = direction.angle()
 	var ligne = wrapi(int(round((angle + PI / 2.0) / (PI / 4.0))), 0, 8)
-	var image = int(temps_animation * 8.0) % 3 if en_mouvement else 0
-	sprite_zombie.texture = texture_direction(ligne, image)
-	sprite_zombie.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 2.0
+	var image = int(temps_animation * 8.0) % 4 if en_mouvement else 0
+	configurer_sprite()
+	sprite_zombie.frame_coords = Vector2i(image, ligne)
+	sprite_zombie.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 1.0
 
 func _physics_process(delta):
 	if mort:

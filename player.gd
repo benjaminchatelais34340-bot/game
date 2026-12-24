@@ -5,6 +5,8 @@ const VITESSE_BOOST = 600.0
 const DUREE_BOOST = 0.35
 const ACCELERATION = 1500.0
 const DECELERATION = 1900.0
+const TEXTURE_MARCHE = preload("res://assets/dogs8/hero_walk.png")
+const TEXTURE_ACTIONS = preload("res://assets/dogs8/hero_actions.png")
 
 var invincible = false
 var direction_tactile = Vector2.ZERO
@@ -18,6 +20,10 @@ var sprite_anime: Sprite2D
 var camera: Camera2D
 var temps_animation = 0.0
 var temps_idle = 0.0
+var action_en_cours = false
+var action_type = ""
+var temps_action = 0.0
+var prochaine_action = 4.0
 
 func _ready():
 	add_to_group("joueur")
@@ -45,15 +51,25 @@ func creer_ombre():
 	add_child(ombre)
 
 func texture_direction(ligne: int, image: int) -> Texture2D:
-	return load("res://assets/dogs/hero_%d_%d.png" % [ligne, image]) as Texture2D
+	return TEXTURE_MARCHE
+
+func configurer_texture_marche():
+	sprite_anime.texture = TEXTURE_MARCHE
+	sprite_anime.hframes = 4
+	sprite_anime.vframes = 8
+
+func configurer_texture_actions():
+	sprite_anime.texture = TEXTURE_ACTIONS
+	sprite_anime.hframes = 8
+	sprite_anime.vframes = 1
+	sprite_anime.frame_coords = Vector2i(0, 0)
 
 func creer_sprite_anime():
 	sprite_anime = Sprite2D.new()
-	sprite_anime.texture = texture_direction(4, 0)
-	sprite_anime.hframes = 1
-	sprite_anime.vframes = 1
+	configurer_texture_marche()
+	sprite_anime.frame_coords = Vector2i(0, 4)
 	sprite_anime.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_anime.scale = Vector2(0.11, 0.11)
+	sprite_anime.scale = Vector2(2.0, 2.0)
 	add_child(sprite_anime)
 
 func creer_camera():
@@ -73,6 +89,10 @@ func animer_buldog(delta):
 		return
 	var en_mouvement = velocity.length() > 10.0
 	if en_mouvement:
+		action_en_cours = false
+		temps_action = 0.0
+		prochaine_action = randf_range(3.0, 6.0)
+		temps_idle = 0.0
 		var direction_cible = velocity.normalized()
 		if direction_animation == Vector2.ZERO:
 			direction_animation = direction_cible
@@ -81,14 +101,45 @@ func animer_buldog(delta):
 		temps_animation += delta
 	else:
 		temps_idle += delta
+		if action_en_cours:
+			temps_action -= delta
+		else:
+			prochaine_action -= delta
+			if prochaine_action <= 0.0:
+				action_en_cours = true
+				temps_action = 1.1
+				action_type = ["aboie", "gratte", "regarde"][randi() % 3]
 	var direction = direction_animation
 	if direction == Vector2.ZERO:
 		direction = Vector2.DOWN
 	var angle = direction.angle()
 	var ligne = wrapi(int(round((angle + PI / 2.0) / (PI / 4.0))), 0, 8)
-	var image = int(temps_animation * 8.0) % 3 if en_mouvement else 0
-	sprite_anime.texture = texture_direction(ligne, image)
-	sprite_anime.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 2.0
+	if en_mouvement:
+		configurer_texture_marche()
+		var image = int(temps_animation * 8.0) % 4
+		sprite_anime.frame_coords = Vector2i(image, ligne)
+		sprite_anime.position.y = 0.0
+		sprite_anime.rotation = 0.0
+	elif action_en_cours:
+		configurer_texture_actions()
+		var action_frame = 0
+		match action_type:
+			"aboie":
+				action_frame = 6 + int(temps_idle * 10.0) % 2
+			"gratte":
+				action_frame = 4 + int(temps_idle * 10.0) % 2
+			_:
+				action_frame = 2 + int(temps_idle * 4.0) % 2
+		sprite_anime.frame_coords = Vector2i(action_frame, 0)
+		sprite_anime.position.y = 0.0
+		if temps_action <= 0.0:
+			action_en_cours = false
+			prochaine_action = randf_range(4.0, 7.0)
+	else:
+		configurer_texture_marche()
+		sprite_anime.frame_coords = Vector2i(0, ligne)
+		sprite_anime.position.y = sin(temps_idle * 3.0) * 1.0
+		sprite_anime.rotation = 0.0
 
 func actualiser_camera(delta):
 	if camera == null:

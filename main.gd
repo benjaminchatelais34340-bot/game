@@ -1716,9 +1716,9 @@ func style_bouton(bouton: Button):
 
 func creer_chien_menu(parent: CanvasLayer) -> Sprite2D:
 	var chien = load("res://menu_dog.gd").new() as Sprite2D
-	chien.texture = load("res://assets/the_frenchy_menu_anim.png") as Texture2D
+	chien.texture = load("res://assets/dogs8/hero_actions.png") as Texture2D
 	chien.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	chien.scale = Vector2(0.8, 0.8)
+	chien.scale = Vector2(4.0, 4.0)
 	chien.process_mode = Node.PROCESS_MODE_ALWAYS
 	chien.position = Vector2(360, 500)
 	parent.add_child(chien)
