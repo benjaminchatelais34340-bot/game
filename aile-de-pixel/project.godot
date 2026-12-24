@@ -23,5 +23,6 @@ window/handheld/orientation=0
 
 [rendering]
 
+environment/defaults/default_clear_color=Color(0.45, 0.7, 0.9, 1)
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="mobile"
