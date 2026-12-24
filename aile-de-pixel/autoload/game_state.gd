@@ -1,7 +1,5 @@
 extends Node
 ## GameState : registre des actions d'entrée + progression globale.
-## Les actions sont créées en code pour rester indépendantes de l'éditeur ;
-## les boutons tactiles futurs pourront utiliser Input.action_press().
 
 func _ready() -> void:
 	_add_action("pitch_up", [KEY_W, KEY_UP])

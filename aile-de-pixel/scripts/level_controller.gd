@@ -1,10 +1,8 @@
 extends Node2D
-## LevelController : logique de mission du niveau (atterrissage / crash / score).
-## Le script flight_model.gd (physique de vol) est sur le nœud Plane lui-même.
+## LevelController : atterrissage scoré, crash, redémarrage.
 
-const VY_HARD: float = 150.0  # vitesse verticale au-delà de laquelle on crashe
-const VY_OK: float = 120.0    # vitesse verticale max pour un atterrissage valide
-const ANGLE_OK: float = 0.35  # angle max du fuselage par rapport à la piste (rad)
+const VY_OK: float = 140.0    # vitesse verticale max pour un atterrissage valide
+const ANGLE_OK: float = 0.45  # angle max du fuselage par rapport à la piste (rad)
 
 @onready var plane: FlightModel = $Plane
 @onready var speed_label: Label = $HUD/SpeedLabel
@@ -36,14 +34,14 @@ func _on_plane_body_entered(other: Node) -> void:
 
 	if other.is_in_group("landing_zone") and vy <= VY_OK and angle <= ANGLE_OK:
 		var stars: int = 1
-		if vy <= 45.0 and angle <= 0.12:
+		if vy <= 50.0 and angle <= 0.15:
 			stars = 3
-		elif vy <= 90.0:
+		elif vy <= 100.0:
 			stars = 2
 		message_label.text = "ATERRISSAGE RÉUSSI !  " + "*".repeat(stars) + "\nR pour recommencer"
 		EventBus.landing_scored.emit(clampf(1.0 - vy / VY_OK, 0.0, 1.0), stars)
 	elif other.is_in_group("landing_zone"):
-		message_label.text = "TROP DUR ! Posé hors des limites.\nR pour recommencer"
+		message_label.text = "TROP DUR !\nR pour recommencer"
 		EventBus.plane_crashed.emit("atterrissage trop dur")
 		_auto_restart()
 	else:

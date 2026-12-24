@@ -1,40 +1,35 @@
 # Aile de Pixel — Prototype jouable (Godot 4)
 
-Prototype du chapitre 1 : vol libre + atterrissage précis sur une piste.
+Prototype du chapitre 1 : vol plané + atterrissage précis sur une piste.
 
 ## Lancer le jeu
 
-1. Installer [Godot 4.2+](https://godotengine.org) (version standard, pas .NET nécessaire).
-2. `Importer` → sélectionner le dossier `aile-de-pixel` (le fichier `project.godot`).
-3. Appuyer sur **F5** : le niveau démarre.
+1. Installer [Godot 4.2+](https://godotengine.org).
+2. `Importer` → dossier `aile-de-pixel` (fichier `project.godot`).
+3. **F5**. Si un doute : supprimer le dossier `.godot/` puis réimporter.
 
 ## Contrôles
 
 | Touche | Action |
 |---|---|
-| **W / ↑** | cabrer |
+| **W / ↑** | cabrer (prendre de la portance) |
 | **S / ↓** | piquer |
 | **Espace / Entrée** | gaz (maintenir) |
-| **R** | recommencer le niveau |
+| **R** | recommencer |
 
-## Objectif
+**Pilotage** : l'avion part en vol plané. Sans touche, le nez se réaligne tout seul sur la
+trajectoire (assistance) et l'avion descend doucement. Tapote **W** pour retrouver de la
+portance, maintiens **Espace** pour accélérer. À l'atterrissage : réduit, aligne le fuselage
+avec la piste, touche **W** pour arrondir.
 
-L'avion part en vol vers la droite. Atterrissez sur la piste grise (bande claire à droite) :
-- vitesse verticale douce et fuselage aligné avec la piste → jusqu'à **3 étoiles** ;
-- trop dur, trop incliné, ou hors piste → crash.
+## Affichage mobile / résolution
 
-## Architecture
+- Fenêtre de test 1280×720, rendu à la **résolution native de l'écran** (stretch `canvas_items`) : textes et formes restent nets, pas d'upscale flou.
+- `aspect = expand` : sur téléphone, le jeu remplit l'écran quel que soit le ratio.
+- Orientation forcée **paysage** (`handheld/orientation = 0`), adaptée à un jeu de vol latéral.
+- Unités de jeu en 640×360 pour garder des proportions pixel-art ; pour zoomer/dézoomer, ajuste la `viewport_width/height` ou le zoom de la `Camera2D`.
 
-- `scripts/flight_model.gd` : `class_name FlightModel`, **attaché au nœud `Plane` (RigidBody2D)**. `_integrate_forces()` n'est appelé que sur le corps rigide lui-même : ne pas déplacer ce script sur un nœud enfant. Toutes les constantes (`cl_max`, `thrust_max`, `stall_aoa_deg`...) sont réglables dans l'inspecteur.
-- `scripts/level_controller.gd` : scoring d'atterrissage, crash, redémarrage (typé `FlightModel`).
-- `autoload/event_bus.gd` + `autoload/game_state.gd` : signaux globaux et registre des touches.
-- Types explicites partout (pas de `:=` inféré) : compatible avec les configurations « warnings = erreurs » de Godot.
-- Vue 640×360, filtrage Nearest (pixel-art net), renderer Mobile (GLES3, adapté Android).
+## Réglage de la physique
 
-## Prochaines étapes suggérées
-
-1. **Tunez la physique** : sélectionnez le nœud `Plane` et jouez sur `cl_max`, `thrust_max`, `stall_aoa_deg` en vol.
-2. Remplacez les polygones de test par des sprites Aseprite 48×24 (avion) et une TileMap 16×16 (terrain).
-3. Dupliquer `level.tscn` en `level_02.tscn` : collines, piste plus courte.
-4. Ajouter les boutons tactiles (`TouchScreenButton`) mappés sur les mêmes actions.
-5. Ajouter la sauvegarde des étoiles (`ConfigFile`) dans `GameState`.
+Sélectionne le nœud `Plane` : `cl_max` (portance), `thrust_max`, `cd` (traînée),
+`stall_aoa_deg` (décrochage), `assist_strength` (0 = pilotage sec, sans aide).
