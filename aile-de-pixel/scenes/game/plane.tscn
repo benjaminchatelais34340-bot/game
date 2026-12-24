@@ -1,19 +1,25 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/flight_model.gd" id="1_fm"]
+[ext_resource type="Script" path="res://scripts/plane.gd" id="1_plane"]
 
-[node name="Plane" type="RigidBody2D"]
-gravity_scale = 0.0
-mass = 5.0
-script = ExtResource("1_fm")
+[node name="Plane" type="CharacterBody2D"]
+script = ExtResource("1_plane")
 
-[node name="Visual" type="Polygon2D" parent="."]
-color = Color(1, 0.75, 0.2, 1)
-polygon = PackedVector2Array(-26, -5, 32, 0, -26, 5, -18, 12, -8, 12, -8, -12, -18, -12)
+[node name="Body" type="Polygon2D" parent="."]
+color = Color(1, 0.78, 0.15, 1)
+polygon = PackedVector2Array(40, 0, 22, -9, -28, -9, -40, -3, -40, 5, -28, 9, 22, 9)
+
+[node name="Tail" type="Polygon2D" parent="."]
+color = Color(0.95, 0.55, 0.1, 1)
+polygon = PackedVector2Array(-40, -3, -26, -3, -32, -26, -44, -26)
+
+[node name="Wing" type="Polygon2D" parent="."]
+color = Color(0.95, 0.55, 0.1, 1)
+polygon = PackedVector2Array(-4, 4, 16, 4, 6, 20, -16, 20)
+
+[node name="Window" type="Polygon2D" parent="."]
+color = Color(0.35, 0.75, 1, 1)
+polygon = PackedVector2Array(24, -4, 28, -7, 20, -8, 14, -6, 14, -2, 20, -1)
 
 [node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="."]
-polygon = PackedVector2Array(-26, -12, 32, 0, -26, 12)
-
-[node name="Camera2D" type="Camera2D" parent="."]
-position_smoothing_enabled = true
-position_smoothing_speed = 6.0
+polygon = PackedVector2Array(-40, -8, 26, -8, 40, 0, 26, 8, -40, 8)

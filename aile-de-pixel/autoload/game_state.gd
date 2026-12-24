@@ -1,10 +1,11 @@
 extends Node
-## GameState : registre des actions d'entrée + progression globale.
+## GameState : actions d'entrée (flèches + WASD) et redémarrage.
 
 func _ready() -> void:
-	_add_action("pitch_up", [KEY_W, KEY_UP])
-	_add_action("pitch_down", [KEY_S, KEY_DOWN])
-	_add_action("throttle", [KEY_SPACE, KEY_KP_ENTER])
+	_add_action("move_left", [KEY_A, KEY_LEFT])
+	_add_action("move_right", [KEY_D, KEY_RIGHT])
+	_add_action("move_up", [KEY_W, KEY_UP])
+	_add_action("move_down", [KEY_S, KEY_DOWN])
 	_add_action("restart", [KEY_R])
 	EventBus.level_started.emit(1)
 

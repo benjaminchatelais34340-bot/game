@@ -1,35 +1,53 @@
 # Aile de Pixel — Prototype jouable (Godot 4)
 
-Prototype du chapitre 1 : vol plané + atterrissage précis sur une piste.
+Avion **vu de côté**, contrôlé **directement en position** avec les touches.
+Vue fixe : tout le niveau est visible à l'écran, l'avion reste dans la zone de jeu.
 
 ## Lancer le jeu
 
 1. Installer [Godot 4.2+](https://godotengine.org).
 2. `Importer` → dossier `aile-de-pixel` (fichier `project.godot`).
-3. **F5**. Si un doute : supprimer le dossier `.godot/` puis réimporter.
+3. **F5**. En cas de doute : supprimer le dossier `.godot/` puis réimporter.
 
 ## Contrôles
 
 | Touche | Action |
 |---|---|
-| **W / ↑** | cabrer (prendre de la portance) |
-| **S / ↓** | piquer |
-| **Espace / Entrée** | gaz (maintenir) |
+| **Flèches / WASD** | déplacer l'avion (4 directions) |
 | **R** | recommencer |
 
-**Pilotage** : l'avion part en vol plané. Sans touche, le nez se réaligne tout seul sur la
-trajectoire (assistance) et l'avion descend doucement. Tapote **W** pour retrouver de la
-portance, maintiens **Espace** pour accélérer. À l'atterrissage : réduit, aligne le fuselage
-avec la piste, touche **W** pour arrondir.
+L'avion se déplace à 260 px/s dans la direction des touches, et son nez s'incline
+selon le déplacement vertical. Sans touche, il reste sur place.
 
-## Affichage mobile / résolution
+## Objectif
 
-- Fenêtre de test 1280×720, rendu à la **résolution native de l'écran** (stretch `canvas_items`) : textes et formes restent nets, pas d'upscale flou.
-- `aspect = expand` : sur téléphone, le jeu remplit l'écran quel que soit le ratio.
-- Orientation forcée **paysage** (`handheld/orientation = 0`), adaptée à un jeu de vol latéral.
-- Unités de jeu en 640×360 pour garder des proportions pixel-art ; pour zoomer/dézoomer, ajuste la `viewport_width/height` ou le zoom de la `Camera2D`.
+Poser l'avion sur la **PISTE grise** (à droite) :
+- contact avec la piste à vitesse verticale faible (≤ 140) → **atterrissage réussi**, 1 à 3 étoiles ;
+- contact trop brutal → « trop brutal » ;
+- contact avec le sol vert ailleurs → crash.
 
-## Réglage de la physique
+Astuce : approche la piste **horizontalement** (touche droite/gauche seule) ou
+descends par petites impulsions pour rester sous le seuil de vitesse verticale.
 
-Sélectionne le nœud `Plane` : `cl_max` (portance), `thrust_max`, `cd` (traînée),
-`stall_aoa_deg` (décrochage), `assist_strength` (0 = pilotage sec, sans aide).
+## Écrans et repères
+
+- En haut à gauche : **altitude** en mètres. En haut à droite : **distance à la piste**.
+- Le mot **PISTE** flotte au-dessus de la bande grise.
+- L'objectif s'affiche 6 secondes au départ, les commandes en bas de l'écran.
+
+## Technique
+
+- `scripts/plane.gd` (`class_name Plane`, `CharacterBody2D`) : déplacement direct
+  `Input.get_vector(...)`, limites de zone, inclinaison visuelle, signal `touched_surface`.
+- `scripts/level_controller.gd` : score d'atterrissage, crash, redémarrage.
+- `scenes/game/level.tscn` : caméra **fixe** centrée (640, 360), monde 1280×720,
+  sol + piste, HUD. L'avion est dessiné en `Polygon2D` (corps jaune, aile et dérive
+  orange, cockpit bleu) : aucun sprite externe requis.
+- Affichage : fenêtre 1280×720, stretch `canvas_items`, aspect `expand`,
+  orientation paysage pour mobile, ciel via `default_clear_color`.
+
+## Et ensuite
+
+- Remplacer les polygones par un sprite pixel-art Aseprite.
+- Ajouter des boutons tactiles à l'écran (mêmes actions `move_*`).
+- Réintroduire le modèle de vol semi-réaliste (portance/décrochage) en mode optionnel.
