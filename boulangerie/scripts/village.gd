@@ -1,4 +1,5 @@
 extends Node2D
+const PixelFactory = preload("res://scripts/pixel_factory.gd")
 
 const LARG := 960
 const HAUT := 540

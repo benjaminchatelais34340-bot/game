@@ -1,4 +1,3 @@
-class_name PixelFactory
 extends RefCounted
 
 static var cache := {}
@@ -152,7 +151,7 @@ static func petrin() -> ImageTexture:
 				img.set_pixel(x, y, c))
 
 static func etagere() -> ImageTexture:
-	return tex("etagere", 48, 24, func(img):
+	return tex_wh("etagere", 48, 24, func(img):
 		for y in 24:
 			for x in 48:
 				var c = Color(0.50, 0.35, 0.18)

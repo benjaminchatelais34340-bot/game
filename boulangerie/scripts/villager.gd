@@ -1,4 +1,5 @@
 extends Node2D
+const PixelFactory = preload("res://scripts/pixel_factory.gd")
 
 var vitesse := 55.0
 var cible := Vector2.ZERO

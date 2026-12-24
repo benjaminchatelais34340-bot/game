@@ -1,4 +1,5 @@
 extends Node2D
+const PixelFactory = preload("res://scripts/pixel_factory.gd")
 
 const LARG := 960
 const HAUT := 540
@@ -46,19 +47,19 @@ func _ready() -> void:
 func construire_salle() -> void:
 	var fond := TextureRect.new()
 	fond.texture = PixelFactory.plancher()
-	fond.stretch_mode = TextureRect.STRETCH_MODE_TILE
+	fond.stretch_mode = TextureRect.STRETCH_TILE
 	fond.size = Vector2(LARG, HAUT)
 	fond.z_index = -10
 	add_child(fond)
 	var mur := TextureRect.new()
 	mur.texture = PixelFactory.mur()
-	mur.stretch_mode = TextureRect.STRETCH_MODE_TILE
+	mur.stretch_mode = TextureRect.STRETCH_TILE
 	mur.size = Vector2(LARG, 42)
 	mur.z_index = -5
 	add_child(mur)
 	var comptoir := TextureRect.new()
 	comptoir.texture = PixelFactory.comptoir()
-	comptoir.stretch_mode = TextureRect.STRETCH_MODE_TILE
+	comptoir.stretch_mode = TextureRect.STRETCH_TILE
 	comptoir.position = Vector2(60, 246)
 	comptoir.size = Vector2(840, 36)
 	add_child(comptoir)

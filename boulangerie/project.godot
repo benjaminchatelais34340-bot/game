@@ -22,7 +22,7 @@ window/size/window_width_override=480
 window/size/window_height_override=270
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=6
+window/handheld/orientation=5
 
 [rendering]
 

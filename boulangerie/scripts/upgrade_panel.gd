@@ -14,11 +14,11 @@ func _ready() -> void:
 	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	titre.add_theme_font_size_override("font_size", 24)
 	box.add_child(titre)
-	boutons.append(creer_bouton(box, "Four à pain", func(): acheter(Game.cout_four(), func(): Game.four_level += 1), func(): "Niveau " + str(Game.four_level)))
-	boutons.append(creer_bouton(box, "Machines du fournil", func(): acheter(Game.cout_machine(), func(): Game.machine_level += 1), func(): "Niveau " + str(Game.machine_level)))
-	boutons.append(creer_bouton(box, "Agrandir la boutique", func(): acheter(Game.cout_taille(), func(): Game.taille_level += 1), func(): "Niveau " + str(Game.taille_level)))
-	boutons.append(creer_bouton(box, "Recruter un vendeur", func(): acheter(Game.cout_vendeur(), func(): Game.nb_vendeurs += 1), func(): str(Game.nb_vendeurs) + " vendeur(s)"))
-	boutons.append(creer_bouton(box, "Recruter un boulanger", func(): acheter(Game.cout_boulanger(), func(): Game.nb_boulangers += 1), func(): str(Game.nb_boulangers) + " boulanger(s)"))
+	boutons.append(creer_bouton(box, "Four à pain", func(): acheter(Game.cout_four(), func(): Game.four_level += 1), func(): return "Niveau " + str(Game.four_level)))
+	boutons.append(creer_bouton(box, "Machines du fournil", func(): acheter(Game.cout_machine(), func(): Game.machine_level += 1), func(): return "Niveau " + str(Game.machine_level)))
+	boutons.append(creer_bouton(box, "Agrandir la boutique", func(): acheter(Game.cout_taille(), func(): Game.taille_level += 1), func(): return "Niveau " + str(Game.taille_level)))
+	boutons.append(creer_bouton(box, "Recruter un vendeur", func(): acheter(Game.cout_vendeur(), func(): Game.nb_vendeurs += 1), func(): return str(Game.nb_vendeurs) + " vendeur(s)"))
+	boutons.append(creer_bouton(box, "Recruter un boulanger", func(): acheter(Game.cout_boulanger(), func(): Game.nb_boulangers += 1), func(): return str(Game.nb_boulangers) + " boulanger(s)"))
 	var fermer := Button.new()
 	fermer.text = "Fermer"
 	fermer.add_theme_font_size_override("font_size", 20)
