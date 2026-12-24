@@ -19,7 +19,7 @@ func _ready():
 	sprite.hframes = 3
 	sprite.vframes = 8
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.scale = Vector2(0.75, 0.75)
+	sprite.scale = Vector2(0.38, 0.38)
 	sprite.frame = 12
 	add_child(sprite)
 	cible = chercher_cible()

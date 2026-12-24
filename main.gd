@@ -106,6 +106,15 @@ func _process(delta):
 		if is_instance_valid(anneau2):
 			anneau2.rotation = -temps * 0.25
 			anneau2.modulate = Color(1, 1, 1, 0.25 + 0.10 * sin(temps * 1.7 + 1.0))
+		portail.scale = Vector2.ONE * (1.0 + sin(temps * 2.0) * 0.025)
+		for particule in get_tree().get_nodes_in_group("portail_particules"):
+			if not is_instance_valid(particule):
+				continue
+			var phase = float(particule.get_meta("phase", 0.0))
+			var rayon: Vector2 = particule.get_meta("rayon", Vector2(60, 80))
+			var vitesse = float(particule.get_meta("vitesse", 1.0))
+			particule.position = Vector2(cos(temps * vitesse + phase) * rayon.x, sin(temps * vitesse + phase) * rayon.y)
+			particule.modulate.a = 0.45 + 0.55 * (0.5 + 0.5 * sin(temps * 3.0 + phase))
 	if is_instance_valid(label_score):
 		label_score.text = "Score : " + str(Game.score)
 	for detail in get_tree().get_nodes_in_group("eau_details"):
@@ -1414,147 +1423,55 @@ func creer_portail():
 		if enfant is Sprite2D:
 			enfant.queue_free()
 	portail = Node2D.new()
-	portail.z_index = 1
+	portail.z_index = 2
 	sortie.add_child(portail)
 	var ouverture = Polygon2D.new()
 	var points_ouverture = PackedVector2Array()
-	for a in range(0, 360, 20):
-		points_ouverture.append(Vector2(
-		cos(deg_to_rad(a)) * 40.0,
-		sin(deg_to_rad(a)) * 52.0
-		))
+	for a in range(0, 361, 10):
+		points_ouverture.append(Vector2(cos(deg_to_rad(a)) * 48.0, sin(deg_to_rad(a)) * 68.0))
 	ouverture.polygon = points_ouverture
-	ouverture.color = Color(0.015, 0.01, 0.025, 0.98)
-	ouverture.position = Vector2(0, 5)
-	ouverture.z_index = -3
+	ouverture.color = Color(0.92, 0.97, 1.0, 0.94)
+	ouverture.z_index = -2
 	portail.add_child(ouverture)
+	var coeur = Polygon2D.new()
+	var points_coeur = PackedVector2Array()
+	for a in range(0, 361, 10):
+		points_coeur.append(Vector2(cos(deg_to_rad(a)) * 32.0, sin(deg_to_rad(a)) * 48.0))
+	coeur.polygon = points_coeur
+	coeur.color = Color(1, 1, 1, 0.96)
+	coeur.z_index = -1
+	portail.add_child(coeur)
 	anneau1 = Line2D.new()
 	var points_anneau1 = PackedVector2Array()
-	for a in range(0, 361, 20):
-		points_anneau1.append(Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 31.0)
+	for a in range(0, 361, 10):
+		points_anneau1.append(Vector2(cos(deg_to_rad(a)) * 58.0, sin(deg_to_rad(a)) * 78.0))
 	anneau1.points = points_anneau1
-	anneau1.position = Vector2(0, 5)
-	anneau1.width = 3.0
-	anneau1.default_color = Color(0.45, 0.20, 0.65, 0.45)
-	anneau1.z_index = -2
+	anneau1.width = 5.0
+	anneau1.default_color = Color(1.0, 0.95, 0.65, 0.88)
+	anneau1.z_index = 1
 	portail.add_child(anneau1)
 	anneau2 = Line2D.new()
 	var points_anneau2 = PackedVector2Array()
-	for a in range(0, 361, 20):
-		points_anneau2.append(Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 20.0)
+	for a in range(0, 361, 10):
+		points_anneau2.append(Vector2(cos(deg_to_rad(a)) * 42.0, sin(deg_to_rad(a)) * 58.0))
 	anneau2.points = points_anneau2
-	anneau2.position = Vector2(0, 5)
-	anneau2.width = 2.0
-	anneau2.default_color = Color(0.20, 0.55, 0.35, 0.35)
-	anneau2.z_index = -2
+	anneau2.width = 3.0
+	anneau2.default_color = Color(0.65, 0.85, 1.0, 0.82)
+	anneau2.z_index = 1
 	portail.add_child(anneau2)
-	for cote in [-1, 1]:
-		for i in 6:
-			var teinte_pierre = Color(0.20, 0.20, 0.22).lerp(
-				Color(0.32, 0.30, 0.28),
-				randf()
-			)
-			var bloc = rect_poly(
-				portail,
-				Vector2(cote * 54.0 + randf_range(-2.0, 2.0), -48.0 + i * 23.0),
-				Vector2(28.0, 21.0),
-				teinte_pierre
-			)
-			bloc.z_index = 0
-	for i in 9:
-		var angle_arche = PI + float(i) * PI / 8.0
-		var position_arche = Vector2(
-			cos(angle_arche) * 54.0,
-			sin(angle_arche) * 54.0 - 5.0
-		)
-		var teinte_arche = Color(0.18, 0.18, 0.20).lerp(
-			Color(0.30, 0.28, 0.26),
-			randf()
-		)
-		var bloc_arche = rect_poly(
-			portail,
-			position_arche,
-			Vector2(25.0, 20.0),
-			teinte_arche
-		)
-		bloc_arche.rotation = angle_arche + PI / 2.0
-		bloc_arche.z_index = 1
-	var marche_1 = rect_poly(
-		portail,
-		Vector2(0, 76),
-		Vector2(150, 18),
-		Color(0.16, 0.16, 0.18)
-	)
-	marche_1.z_index = 2
-	var marche_2 = rect_poly(
-		portail,
-		Vector2(0, 90),
-		Vector2(172, 14),
-		Color(0.12, 0.12, 0.14)
-	)
-	marche_2.z_index = 2
-	var fissure_gauche = Line2D.new()
-	fissure_gauche.points = PackedVector2Array([
-		Vector2(-58, -35),
-		Vector2(-48, -20),
-		Vector2(-60, -5),
-		Vector2(-50, 12)
-	])
-	fissure_gauche.width = 3.0
-	fissure_gauche.default_color = Color(0.06, 0.06, 0.07)
-	fissure_gauche.z_index = 2
-	portail.add_child(fissure_gauche)
-	var fissure_droite = Line2D.new()
-	fissure_droite.points = PackedVector2Array([
-		Vector2(58, -28),
-		Vector2(48, -12),
-		Vector2(60, 5),
-		Vector2(52, 25)
-	])
-	fissure_droite.width = 3.0
-	fissure_droite.default_color = Color(0.06, 0.06, 0.07)
-	fissure_droite.z_index = 2
-	portail.add_child(fissure_droite)
-	var liane = Line2D.new()
-	liane.points = PackedVector2Array([
-		Vector2(-66, -55),
-		Vector2(-72, -25),
-		Vector2(-62, 0),
-		Vector2(-70, 30),
-		Vector2(-58, 55)
-	])
-	liane.width = 5.0
-	liane.default_color = Color(0.10, 0.25, 0.12)
-	liane.z_index = 3
-	portail.add_child(liane)
-	for i in 8:
-		var position_feuille = Vector2(
-			randf_range(-74.0, -42.0),
-			randf_range(-50.0, 60.0)
-		)
-		var feuille = Polygon2D.new()
-		feuille.polygon = PackedVector2Array([
-			position_feuille + Vector2(0, -5),
-			position_feuille + Vector2(5, 0),
-			position_feuille + Vector2(0, 5),
-			position_feuille + Vector2(-5, 0)
-		])
-		feuille.color = Color(0.12, 0.32, 0.15)
-		feuille.z_index = 3
-		portail.add_child(feuille)
-	for i in 5:
-		var position_pierre = Vector2(
-			randf_range(-85.0, 85.0),
-			randf_range(82.0, 100.0)
-		)
-		var pierre = rect_poly(
-			portail,
-			position_pierre,
-			Vector2(randf_range(10.0, 24.0), randf_range(6.0, 14.0)),
-			Color(0.16, 0.16, 0.17)
-		)
-		pierre.rotation = randf_range(-0.5, 0.5)
-		pierre.z_index = 2
+	for i in 14:
+		var particule = Polygon2D.new()
+		var taille = randf_range(3.0, 7.0)
+		particule.polygon = forme_octogone(taille)
+		particule.color = Color(1.0, 0.95, 0.70, 0.85) if i % 2 == 0 else Color(0.75, 0.90, 1.0, 0.85)
+		particule.z_index = 2
+		particule.add_to_group("portail_particules")
+		particule.set_meta("phase", randf() * TAU)
+		particule.set_meta("rayon", Vector2(randf_range(55.0, 85.0), randf_range(70.0, 105.0)))
+		particule.set_meta("vitesse", randf_range(0.5, 1.2))
+		portail.add_child(particule)
+	rect_poly(portail, Vector2(0, 82), Vector2(130, 16), Color(0.72, 0.82, 0.88, 0.85))
+	rect_poly(portail, Vector2(0, 94), Vector2(154, 12), Color(0.52, 0.65, 0.72, 0.85))
 
 func nom_du_parc(niveau):
 	var noms = [
@@ -1583,24 +1500,55 @@ func jouer_transition_niveau(nouveau_niveau: int):
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	var fond = ColorRect.new()
-	fond.color = Color(0.015, 0.01, 0.03, 0.97)
+	fond.color = Color(0.96, 0.98, 1.0, 0.97)
 	fond.size = Vector2(720, 1280)
+	fond.modulate.a = 0.0
 	layer.add_child(fond)
+	var fondu = create_tween()
+	fondu.tween_property(fond, "modulate:a", 1.0, 0.45)
+	var effet_portail = Node2D.new()
+	effet_portail.position = Vector2(360, 500)
+	layer.add_child(effet_portail)
+	for i in 3:
+		var anneau = Line2D.new()
+		var points = PackedVector2Array()
+		for a in range(0, 361, 12):
+			points.append(Vector2(cos(deg_to_rad(a)) * (70.0 + i * 35.0), sin(deg_to_rad(a)) * (90.0 + i * 45.0)))
+		anneau.points = points
+		anneau.width = 6.0 - i
+		anneau.default_color = Color(0.65, 0.75, 1.0, 0.85) if i % 2 == 0 else Color(1.0, 0.85, 0.45, 0.85)
+		anneau.scale = Vector2(0.2, 0.2)
+		effet_portail.add_child(anneau)
+		var tween_anneau = create_tween()
+		tween_anneau.set_parallel(true)
+		tween_anneau.tween_property(anneau, "scale", Vector2.ONE, 0.8).set_delay(i * 0.12)
+		tween_anneau.tween_property(anneau, "rotation", TAU * (1.0 if i % 2 == 0 else -1.0), 1.2)
+		tween_anneau.tween_property(anneau, "modulate:a", 0.0, 0.8).set_delay(0.5)
 	var titre = Label.new()
 	titre.text = "PARC " + str(nouveau_niveau)
 	titre.add_theme_font_size_override("font_size", 72)
+	titre.add_theme_color_override("font_color", Color(0.12, 0.20, 0.32))
 	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	titre.position = Vector2(0, 450)
 	titre.size = Vector2(720, 100)
 	titre.pivot_offset = Vector2(360, 50)
 	titre.scale = Vector2(0.5, 0.5)
 	layer.add_child(titre)
+	var sous_titre = Label.new()
+	sous_titre.text = "LE PORTAIL S'OUVRE"
+	sous_titre.add_theme_font_size_override("font_size", 28)
+	sous_titre.add_theme_color_override("font_color", Color(0.30, 0.40, 0.50))
+	sous_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sous_titre.position = Vector2(0, 565)
+	sous_titre.size = Vector2(720, 50)
+	layer.add_child(sous_titre)
 	var bouton = Button.new()
 	bouton.text = "Suivant"
 	bouton.add_theme_font_size_override("font_size", 32)
 	bouton.position = Vector2(260, 650)
 	bouton.size = Vector2(200, 60)
 	bouton.pressed.connect(_on_bouton_suivant.bind(nouveau_niveau))
+	style_bouton(bouton)
 	layer.add_child(bouton)
 	var tween = create_tween()
 	tween.tween_property(titre, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1676,6 +1624,10 @@ func style_bouton(bouton: Button):
 	normal.border_width_top = 3
 	normal.border_width_right = 3
 	normal.border_width_bottom = 3
+	normal.corner_radius_top_left = 12
+	normal.corner_radius_top_right = 12
+	normal.corner_radius_bottom_left = 12
+	normal.corner_radius_bottom_right = 12
 	bouton.add_theme_stylebox_override("normal", normal)
 	var survol = normal.duplicate() as StyleBoxFlat
 	survol.bg_color = palette["feuillage"][2].darkened(0.15)
@@ -1691,7 +1643,7 @@ func creer_chien_menu(parent: CanvasLayer) -> Sprite2D:
 	var chien = load("res://menu_dog.gd").new() as Sprite2D
 	chien.texture = load("res://assets/the_frenchy_menu_anim.png") as Texture2D
 	chien.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	chien.scale = Vector2(1.5, 1.5)
+	chien.scale = Vector2(0.8, 0.8)
 	chien.process_mode = Node.PROCESS_MODE_ALWAYS
 	chien.position = Vector2(360, 500)
 	parent.add_child(chien)
@@ -1709,21 +1661,29 @@ func afficher_menu():
 	fond.size = Vector2(720, 1280)
 	menu_layer.add_child(fond)
 	var bandeau = Panel.new()
-	bandeau.position = Vector2(90, 150)
-	bandeau.size = Vector2(540, 760)
+	bandeau.position = Vector2(70, 140)
+	bandeau.size = Vector2(580, 780)
 	var style_menu = StyleBoxFlat.new()
-	style_menu.bg_color = Color(0.035, 0.10, 0.11, 0.96)
+	style_menu.bg_color = Color(palette["feuillage"][0].r, palette["feuillage"][0].g, palette["feuillage"][0].b, 0.94)
 	style_menu.border_color = palette["detail"]
-	style_menu.border_width_left = 3
-	style_menu.border_width_top = 3
-	style_menu.border_width_right = 3
-	style_menu.border_width_bottom = 3
-	style_menu.corner_radius_top_left = 36
-	style_menu.corner_radius_top_right = 36
-	style_menu.corner_radius_bottom_left = 36
-	style_menu.corner_radius_bottom_right = 36
+	style_menu.border_width_left = 2
+	style_menu.border_width_top = 2
+	style_menu.border_width_right = 2
+	style_menu.border_width_bottom = 2
+	style_menu.corner_radius_top_left = 80
+	style_menu.corner_radius_top_right = 40
+	style_menu.corner_radius_bottom_left = 40
+	style_menu.corner_radius_bottom_right = 80
 	bandeau.add_theme_stylebox_override("panel", style_menu)
 	menu_layer.add_child(bandeau)
+	var colline = Polygon2D.new()
+	colline.polygon = PackedVector2Array([Vector2(0, 940), Vector2(170, 820), Vector2(340, 910), Vector2(520, 800), Vector2(720, 930), Vector2(720, 1280), Vector2(0, 1280)])
+	colline.color = Color(palette["feuillage"][1].r, palette["feuillage"][1].g, palette["feuillage"][1].b, 0.65)
+	menu_layer.add_child(colline)
+	var colline_claire = Polygon2D.new()
+	colline_claire.polygon = PackedVector2Array([Vector2(0, 1040), Vector2(220, 930), Vector2(420, 1030), Vector2(720, 920), Vector2(720, 1280), Vector2(0, 1280)])
+	colline_claire.color = Color(palette["feuillage"][2].r, palette["feuillage"][2].g, palette["feuillage"][2].b, 0.38)
+	menu_layer.add_child(colline_claire)
 	var decoration_menu = Node2D.new()
 	decoration_menu.position = Vector2(360, 500)
 	menu_layer.add_child(decoration_menu)

@@ -84,14 +84,15 @@ static func fond_pixel(largeur, hauteur, taille_pixel, theme = 0):
 	for y in range(img.get_height()):
 		for x in range(img.get_width()):
 			var vague = sin(x * 0.17) + cos(y * 0.13) + sin((x + y) * 0.07)
-			var teinte = clamp(0.5 + vague * 0.12 + randf_range(-0.12, 0.12), 0.0, 1.0)
+			var teinte = clamp(0.5 + vague * 0.05 + randf_range(-0.04, 0.04), 0.0, 1.0)
 			var c = sols[0].lerp(sols[1], teinte)
-			if sin(x * 0.41) * cos(y * 0.37) > 0.72 or (int(x / 4) + int(y / 4)) % 9 == 0:
+			if sin(x * 0.41) * cos(y * 0.37) > 0.90 or (int(x / 8) + int(y / 8)) % 17 == 0:
 				c = sols[2]
 			if int(x / 4) % 2 == 0:
-				c = c.lightened(0.025)
+				c = c.lightened(0.015)
+			c = c.lerp(Color(0.24, 0.30, 0.27), 0.22)
 			img.set_pixel(x, y, c)
-	var nombre_details = mini(650, int(largeur * hauteur / 11000.0))
+	var nombre_details = mini(220, int(largeur * hauteur / 24000.0))
 	for i in nombre_details:
 		var dx = randi_range(0, img.get_width() - 1)
 		var dy = randi_range(0, img.get_height() - 1)

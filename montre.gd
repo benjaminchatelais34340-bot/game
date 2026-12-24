@@ -53,7 +53,7 @@ func configurer_sprite():
 	sprite_zombie.hframes = 3
 	sprite_zombie.vframes = 8
 	sprite_zombie.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_zombie.scale = Vector2(0.85, 0.85)
+	sprite_zombie.scale = Vector2(0.43, 0.43)
 	sprite_zombie.frame = 12
 
 func creer_visuel():
