@@ -1,13 +1,10 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/game/plane.tscn" id="1_plane"]
 [ext_resource type="Script" path="res://scripts/level_controller.gd" id="2_lc"]
 
 [node name="Level" type="Node2D"]
 script = ExtResource("2_lc")
-
-[node name="Background" type="ColorRect" parent="."]
-color = Color(0.45, 0.7, 0.9, 1)
 
 [node name="Ground" type="StaticBody2D" parent="." groups=["ground"]]
 position = Vector2(400, 320)
@@ -33,6 +30,11 @@ polygon = PackedVector2Array(-140, -6, 140, -6, 140, 0, -140, 0)
 position = Vector2(-500, 140)
 
 [node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Background" type="ColorRect" parent="HUD"]
+offset_right = 640.0
+offset_bottom = 360.0
+color = Color(0.45, 0.7, 0.9, 1)
 
 [node name="SpeedLabel" type="Label" parent="HUD"]
 offset_left = 8.0

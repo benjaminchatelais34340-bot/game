@@ -1,12 +1,12 @@
 extends Node2D
 ## LevelController : logique de mission du niveau (atterrissage / crash / score).
+## Le script flight_model.gd (physique de vol) est sur le nœud Plane lui-même.
 
 const VY_HARD := 150.0   # vitesse verticale au-delà de laquelle on crashe
 const VY_OK := 120.0     # vitesse verticale max pour un atterrissage valide
 const ANGLE_OK := 0.35   # angle max du fuselage par rapport à la piste (rad)
 
 @onready var plane: RigidBody2D = $Plane
-@onready var flight_model: Node = $Plane/FlightModel
 @onready var speed_label: Label = $HUD/SpeedLabel
 @onready var stall_label: Label = $HUD/StallLabel
 @onready var message_label: Label = $HUD/MessageLabel
@@ -18,12 +18,13 @@ func _ready() -> void:
 	plane.body_entered.connect(_on_plane_body_entered)
 	message_label.text = ""
 	stall_label.text = "DÉCROCHAGE !"
+	stall_label.hide()
 
 func _process(_delta: float) -> void:
 	var speed := plane.linear_velocity.length()
 	var alt := maxi(0, int(ground_top - plane.global_position.y))
 	speed_label.text = "Vitesse : %d   Alt : %d" % [speed, alt]
-	stall_label.visible = flight_model.stalled or flight_model.stall_warning
+	stall_label.visible = plane.stalled or plane.stall_warning
 
 func _on_plane_body_entered(other: Node) -> void:
 	if finished:

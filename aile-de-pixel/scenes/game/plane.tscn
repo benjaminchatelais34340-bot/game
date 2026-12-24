@@ -5,6 +5,7 @@
 [node name="Plane" type="RigidBody2D"]
 gravity_scale = 0.0
 mass = 5.0
+script = ExtResource("1_fm")
 
 [node name="Visual" type="Polygon2D" parent="."]
 color = Color(1, 0.75, 0.2, 1)
@@ -16,6 +17,3 @@ polygon = PackedVector2Array(-26, -12, 32, 0, -26, 12)
 [node name="Camera2D" type="Camera2D" parent="."]
 position_smoothing_enabled = true
 position_smoothing_speed = 6.0
-
-[node name="FlightModel" type="Node" parent="."]
-script = ExtResource("1_fm")
