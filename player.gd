@@ -44,14 +44,16 @@ func creer_ombre():
 	ombre.z_index = -1
 	add_child(ombre)
 
+func texture_direction(ligne: int, image: int) -> Texture2D:
+	return load("res://assets/dogs/hero_%d_%d.png" % [ligne, image]) as Texture2D
+
 func creer_sprite_anime():
 	sprite_anime = Sprite2D.new()
-	sprite_anime.texture = load("res://assets/bulldog_360_clean.png") as Texture2D
-	sprite_anime.hframes = 3
-	sprite_anime.vframes = 8
+	sprite_anime.texture = texture_direction(4, 0)
+	sprite_anime.hframes = 1
+	sprite_anime.vframes = 1
 	sprite_anime.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_anime.scale = Vector2(0.45, 0.45)
-	sprite_anime.frame = 12
+	sprite_anime.scale = Vector2(0.11, 0.11)
 	add_child(sprite_anime)
 
 func creer_camera():
@@ -85,7 +87,7 @@ func animer_buldog(delta):
 	var angle = direction.angle()
 	var ligne = wrapi(int(round((angle + PI / 2.0) / (PI / 4.0))), 0, 8)
 	var image = int(temps_animation * 8.0) % 3 if en_mouvement else 0
-	sprite_anime.frame = ligne * 3 + image
+	sprite_anime.texture = texture_direction(ligne, image)
 	sprite_anime.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 2.0
 
 func actualiser_camera(delta):

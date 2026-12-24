@@ -46,15 +46,17 @@ func creer_ombre():
 	ombre.z_index = -1
 	add_child(ombre)
 
+func texture_direction(ligne: int, image: int) -> Texture2D:
+	return load("res://assets/dogs/zombie_%d_%d.png" % [ligne, image]) as Texture2D
+
 func configurer_sprite():
 	if sprite_zombie == null:
 		return
-	sprite_zombie.texture = load("res://assets/chien_zombie_360_clean.png") as Texture2D
-	sprite_zombie.hframes = 3
-	sprite_zombie.vframes = 8
+	sprite_zombie.texture = texture_direction(4, 0)
+	sprite_zombie.hframes = 1
+	sprite_zombie.vframes = 1
 	sprite_zombie.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite_zombie.scale = Vector2(0.43, 0.43)
-	sprite_zombie.frame = 12
+	sprite_zombie.scale = Vector2(0.10, 0.10)
 
 func creer_visuel():
 	var existant = get_node_or_null("Visuel")
@@ -155,7 +157,7 @@ func animer(delta):
 	var angle = direction.angle()
 	var ligne = wrapi(int(round((angle + PI / 2.0) / (PI / 4.0))), 0, 8)
 	var image = int(temps_animation * 8.0) % 3 if en_mouvement else 0
-	sprite_zombie.frame = ligne * 3 + image
+	sprite_zombie.texture = texture_direction(ligne, image)
 	sprite_zombie.position.y = 0.0 if en_mouvement else sin(temps_idle * 3.0) * 2.0
 
 func _physics_process(delta):
