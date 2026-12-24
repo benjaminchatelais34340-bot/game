@@ -1,0 +1,31 @@
+; Engine configuration file.
+; Boulangerie du Village - jeu mobile 2D pixel art (Godot 4.x)
+
+config_version=5
+
+[application]
+
+config/name="Boulangerie du Village"
+config/description="Petit jeu de gestion : achetez, améliorez et faites vivre votre boulangerie de village."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+
+[autoload]
+
+Game="*res://scripts/game_manager.gd"
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/size/window_width_override=480
+window/size/window_height_override=270
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=5
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.1, 0.12, 0.16, 1)
