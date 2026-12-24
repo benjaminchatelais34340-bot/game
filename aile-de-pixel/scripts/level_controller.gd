@@ -9,6 +9,9 @@ const ANGLE_OK: float = 0.45  # angle max du fuselage par rapport à la piste (r
 @onready var stall_label: Label = $HUD/StallLabel
 @onready var message_label: Label = $HUD/MessageLabel
 @onready var ground_top: float = $Ground.global_position.y
+@onready var landing_zone: Node2D = $LandingZone
+@onready var distance_label: Label = $HUD/DistanceLabel
+@onready var objective_label: Label = $HUD/ObjectiveLabel
 
 var finished: bool = false
 
@@ -17,17 +20,28 @@ func _ready() -> void:
 	message_label.text = ""
 	stall_label.text = "DÉCROCHAGE !"
 	stall_label.hide()
+	get_tree().create_timer(6.0).timeout.connect(_hide_objective)
+
+func _hide_objective() -> void:
+	objective_label.hide()
 
 func _process(_delta: float) -> void:
 	var speed: float = plane.linear_velocity.length()
-	var alt: int = maxi(0, int(ground_top - plane.global_position.y))
-	speed_label.text = "Vitesse : %d   Alt : %d" % [speed, alt]
+	var alt_m: int = maxi(0, int((ground_top - plane.global_position.y) / 10.0))
+	speed_label.text = "Vitesse : %d    Altitude : %d m" % [int(speed), alt_m]
 	stall_label.visible = plane.stalled or plane.stall_warning
+	var dx: float = landing_zone.global_position.x - plane.global_position.x
+	var dist_m: int = int(absf(dx) / 10.0)
+	if dx > 0.0:
+		distance_label.text = "Piste → %d m" % dist_m
+	else:
+		distance_label.text = "← Piste %d m" % dist_m
 
 func _on_plane_body_entered(other: Node) -> void:
 	if finished:
 		return
 	finished = true
+	objective_label.hide()
 	plane.freeze = true
 	var vy: float = plane.linear_velocity.y
 	var angle: float = absf(wrapf(plane.rotation, -PI, PI))
