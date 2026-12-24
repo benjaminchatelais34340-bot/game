@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/flight_model.gd" id="1_fm"]
+
+[node name="Plane" type="RigidBody2D"]
+gravity_scale = 0.0
+mass = 5.0
+
+[node name="Visual" type="Polygon2D" parent="."]
+color = Color(1, 0.75, 0.2, 1)
+polygon = PackedVector2Array(-26, -5, 32, 0, -26, 5, -18, 12, -8, 12, -8, -12, -18, -12)
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="."]
+polygon = PackedVector2Array(-26, -12, 32, 0, -26, 12)
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position_smoothing_enabled = true
+position_smoothing_speed = 6.0
+
+[node name="FlightModel" type="Node" parent="."]
+script = ExtResource("1_fm")

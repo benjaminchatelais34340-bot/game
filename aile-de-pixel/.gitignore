@@ -1,0 +1,5 @@
+# Godot 4
+.godot/
+export.cfg
+export_credentials.gpg
+*.translation

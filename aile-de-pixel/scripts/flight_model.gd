@@ -1,0 +1,62 @@
+extends Node
+## FlightModel : physique de vol semi-réaliste paramétrable.
+## Portance en v², décrochage à seuil d'angle d'attaque, traînée en v².
+## Le RigidBody2D parent doit avoir gravity_scale = 0 : la gravité est gérée ici.
+
+@export var thrust_max: float = 950.0       # poussée max (u/s²)
+@export var mass: float = 5.0
+@export var cl_max: float = 2.6             # coefficient de portance
+@export var cd: float = 0.0016             # coefficient de traînée
+@export var gravity: float = 620.0         # gravité (u/s²)
+@export var stall_aoa_deg: float = 17.0    # seuil de décrochage
+@export var stall_lift_factor: float = 0.2  # portance résiduelle en décrochage
+@export var pitch_speed: float = 2.6       # vitesse de tangage max (rad/s)
+@export var start_speed: float = 240.0     # vitesse initiale au lancement
+
+@onready var body: RigidBody2D = get_parent()
+
+var throttle: float = 0.0     # 0..1 (entrée joueur)
+var pitch_input: float = 0.0  # +1 = cabrer, -1 = piquer
+var stalled: bool = false
+var stall_warning: bool = false
+
+func _ready() -> void:
+	body.linear_velocity = Vector2.RIGHT * start_speed
+
+func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
+	# --- Entrées joueur ---
+	throttle = Input.get_action_strength("throttle")
+	pitch_input = Input.get_action_strength("pitch_up") - Input.get_action_strength("pitch_down")
+
+	if body.freeze:
+		return
+
+	var fwd := Vector2.from_angle(body.rotation)
+	var v := state.linear_velocity
+	var speed := v.length()
+
+	# Tangage piloté (rotation à vitesse limitée)
+	state.angular_velocity = -pitch_input * pitch_speed
+
+	# Angle d'attaque signé (angle de la vitesse vers le nez)
+	var aoa := 0.0
+	if speed > 5.0:
+		aoa = wrapf(fwd.angle() - v.angle(), -PI, PI)
+
+	# Décrochage : seuil d'angle d'attaque à vitesse suffisante
+	var aoa_deg := abs(rad_to_deg(aoa))
+	stalled = aoa_deg > stall_aoa_deg and speed > 60.0
+	stall_warning = not stalled and aoa_deg > stall_aoa_deg * 0.8 and speed > 80.0
+
+	# Portance : perpendiculaire à la vitesse, proportionnelle à sin(aoa) * v²
+	var lift_gain := cl_max * speed * speed * sin(aoa)
+	if stalled:
+		lift_gain *= stall_lift_factor
+	var lift := v.orthogonal() * lift_gain
+
+	# Poussée le long du fuselage, traînée opposée à la vitesse, gravité
+	var thrust := fwd * throttle * thrust_max
+	var drag := -v.normalized() * cd * speed * speed
+	var g := Vector2.DOWN * gravity
+
+	state.apply_central_force((thrust + drag + g + lift) * mass)
