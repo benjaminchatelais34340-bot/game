@@ -5,7 +5,7 @@ const VITESSE_BOOST = 600.0
 const DUREE_BOOST = 0.35
 const ACCELERATION = 1500.0
 const DECELERATION = 1900.0
-const TEXTURE_MARCHE = preload("res://assets/dogs8/hero_walk.png")
+const TEXTURE_MARCHE = preload("res://assets/dogs8/hero_32_directions.png")
 const TEXTURE_ACTIONS = preload("res://assets/dogs8/hero_actions.png")
 
 var invincible = false
@@ -24,6 +24,7 @@ var action_en_cours = false
 var action_type = ""
 var temps_action = 0.0
 var prochaine_action = 4.0
+var temps_poussiere = 0.0
 
 func _ready():
 	add_to_group("joueur")
@@ -55,8 +56,14 @@ func texture_direction(ligne: int, image: int) -> Texture2D:
 
 func configurer_texture_marche():
 	sprite_anime.texture = TEXTURE_MARCHE
-	sprite_anime.hframes = 4
-	sprite_anime.vframes = 8
+	sprite_anime.hframes = 32
+	sprite_anime.vframes = 5
+
+func direction_vers_colonne(direction: Vector2) -> int:
+	if direction == Vector2.ZERO:
+		return 0
+	var angle = direction.angle()
+	return wrapi(int(round((PI / 2.0 - angle) / (TAU / 32.0))), 0, 32)
 
 func configurer_texture_actions():
 	sprite_anime.texture = TEXTURE_ACTIONS
@@ -67,7 +74,7 @@ func configurer_texture_actions():
 func creer_sprite_anime():
 	sprite_anime = Sprite2D.new()
 	configurer_texture_marche()
-	sprite_anime.frame_coords = Vector2i(0, 4)
+	sprite_anime.frame_coords = Vector2i(0, 0)
 	sprite_anime.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite_anime.scale = Vector2(2.0, 2.0)
 	add_child(sprite_anime)
@@ -112,14 +119,18 @@ func animer_buldog(delta):
 	var direction = direction_animation
 	if direction == Vector2.ZERO:
 		direction = Vector2.DOWN
-	var angle = direction.angle()
-	var ligne = wrapi(int(round((angle + PI / 2.0) / (PI / 4.0))), 0, 8)
+	var colonne = direction_vers_colonne(direction)
 	if en_mouvement:
 		configurer_texture_marche()
-		var image = int(temps_animation * 8.0) % 4
-		sprite_anime.frame_coords = Vector2i(image, ligne)
-		sprite_anime.position.y = 0.0
-		sprite_anime.rotation = 0.0
+		var cadence = 10.0 + velocity.length() / 100.0
+		var image = 1 + int(temps_animation * cadence) % 4
+		sprite_anime.frame_coords = Vector2i(colonne, image)
+		sprite_anime.position.y = -abs(sin(temps_animation * 14.0)) * 2.0
+		sprite_anime.rotation = sin(temps_animation * 14.0) * 0.025
+		temps_poussiere -= delta
+		if temps_poussiere <= 0.0:
+			temps_poussiere = 0.06 if boost_timer > 0.0 else 0.10
+			creer_poussiere()
 	elif action_en_cours:
 		configurer_texture_actions()
 		var action_frame = 0
@@ -132,22 +143,46 @@ func animer_buldog(delta):
 				action_frame = 2 + int(temps_idle * 4.0) % 2
 		sprite_anime.frame_coords = Vector2i(action_frame, 0)
 		sprite_anime.position.y = 0.0
+		sprite_anime.rotation = 0.0
 		if temps_action <= 0.0:
 			action_en_cours = false
 			prochaine_action = randf_range(4.0, 7.0)
 	else:
 		configurer_texture_marche()
-		sprite_anime.frame_coords = Vector2i(0, ligne)
+		sprite_anime.frame_coords = Vector2i(colonne, 0)
 		sprite_anime.position.y = sin(temps_idle * 3.0) * 1.0
 		sprite_anime.rotation = 0.0
+
+func creer_poussiere():
+	var parent = get_parent()
+	if parent == null or not (parent is Node2D):
+		return
+	var particule = Polygon2D.new()
+	var taille = randf_range(2.0, 4.0)
+	particule.polygon = PackedVector2Array([
+		Vector2(-taille, -taille),
+		Vector2(taille, -taille),
+		Vector2(taille, taille),
+		Vector2(-taille, taille)
+	])
+	particule.color = Color(0.72, 0.62, 0.45, 0.45)
+	particule.z_index = -1
+	parent.add_child(particule)
+	particule.global_position = global_position - direction_animation * 24.0 + Vector2(randf_range(-8, 8), randf_range(-4, 8))
+	var destination = particule.global_position - direction_animation * 18.0 + Vector2(0, -8)
+	var tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(particule, "global_position", destination, 0.35)
+	tween.tween_property(particule, "modulate:a", 0.0, 0.35)
+	tween.finished.connect(particule.queue_free)
 
 func actualiser_camera(delta):
 	if camera == null:
 		return
 	var en_mouvement = velocity.length() > 40.0
-	var zoom_cible = Vector2(0.92, 0.92) if en_mouvement else Vector2.ONE
+	var zoom_cible = Vector2(0.88, 0.88) if en_mouvement else Vector2.ONE
 	camera.zoom = camera.zoom.lerp(zoom_cible, clampf(delta * 4.0, 0.0, 1.0))
-	var offset_cible = (direction_animation * 18.0 + Vector2(0, 12.0)) if en_mouvement else Vector2(0, 12.0)
+	var offset_cible = (direction_animation * 24.0 + Vector2(0, 12.0)) if en_mouvement else Vector2(0, 12.0)
 	camera.offset = camera.offset.lerp(offset_cible, clampf(delta * 3.0, 0.0, 1.0))
 
 func _physics_process(delta):

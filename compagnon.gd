@@ -3,7 +3,7 @@ extends Node2D
 const VITESSE = 280.0
 const RAYON_VISION = 650.0
 const DUREE_VIE = 5.0
-const TEXTURE_MARCHE = preload("res://assets/dogs8/hero_walk.png")
+const TEXTURE_MARCHE = preload("res://assets/dogs8/hero_32_directions.png")
 
 var cible: Node2D
 var sprite: Sprite2D
@@ -14,15 +14,21 @@ var attaque_effectuee = false
 func texture_direction(ligne: int, image: int) -> Texture2D:
 	return TEXTURE_MARCHE
 
+func direction_vers_colonne(direction: Vector2) -> int:
+	if direction == Vector2.ZERO:
+		return 0
+	var angle = direction.angle()
+	return wrapi(int(round((PI / 2.0 - angle) / (TAU / 32.0))), 0, 32)
+
 func _ready():
 	add_to_group("compagnon")
 	z_index = 5
 	creer_ombre()
 	sprite = Sprite2D.new()
 	sprite.texture = TEXTURE_MARCHE
-	sprite.hframes = 4
-	sprite.vframes = 8
-	sprite.frame_coords = Vector2i(0, 4)
+	sprite.hframes = 32
+	sprite.vframes = 5
+	sprite.frame_coords = Vector2i(8, 1)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.scale = Vector2(2.0, 2.0)
 	add_child(sprite)
@@ -63,9 +69,9 @@ func _physics_process(delta):
 			queue_free()
 		return
 	var direction = (cible.global_position - global_position).normalized()
-	var angle = direction.angle()
-	var ligne = wrapi(int(round((angle + PI / 2.0) / (PI / 4.0))), 0, 8)
-	sprite.frame_coords = Vector2i(int(temps * 8.0) % 4, ligne)
+	var colonne = direction_vers_colonne(direction)
+	sprite.frame_coords = Vector2i(colonne, 1 + int(temps * 12.0) % 4)
+	sprite.position.y = -abs(sin(temps * 14.0)) * 2.0
 	global_position = global_position.move_toward(cible.global_position, VITESSE * delta)
 	if global_position.distance_to(cible.global_position) < 48.0:
 		attaque_effectuee = true
