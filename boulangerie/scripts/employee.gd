@@ -16,7 +16,8 @@ func initialiser(couleur_haut: Color, est_boulanger: bool) -> void:
 	var nom = ("b_" if est_boulanger else "v_") + couleur_haut.to_html()
 	sprite.texture = PixelFactory.perso(nom, couleur_haut, peau)
 	sprite.centered = true
-	sprite.position = Vector2(0, -8)
+	sprite.scale = Vector2(1.333, 1.333)
+	sprite.position = Vector2(0, -11)
 	add_child(sprite)
 
 func deplacer(delta: float) -> void:
@@ -25,7 +26,7 @@ func deplacer(delta: float) -> void:
 		position += dir.normalized() * vitesse * delta
 		if sprite:
 			sprite.flip_h = dir.x < 0
-			sprite.position.y = -8 + absf(sin(Time.get_ticks_msec() / 150.0)) * 1.5
+			sprite.position.y = -11 + absf(sin(Time.get_ticks_msec() / 150.0)) * 1.5
 
 func arrive() -> bool:
 	return (cible - position).length() <= 5.0

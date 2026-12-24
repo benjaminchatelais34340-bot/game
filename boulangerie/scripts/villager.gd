@@ -14,7 +14,8 @@ func initialiser(couleur_haut: Color, depart: Vector2) -> void:
 	sprite = Sprite2D.new()
 	sprite.texture = PixelFactory.perso("v_" + str(couleur_haut.to_html()), couleur_haut, Color(0.90, 0.72, 0.55))
 	sprite.centered = true
-	sprite.position = Vector2(0, -8)
+	sprite.scale = Vector2(1.333, 1.333)
+	sprite.position = Vector2(0, -11)
 	add_child(sprite)
 
 func cible_batiment(b: Dictionary) -> void:
@@ -34,7 +35,7 @@ func deplacer(delta: float, larg: float, haut: float) -> void:
 		position += dir.normalized() * vitesse * delta
 		if sprite:
 			sprite.flip_h = dir.x < 0
-			sprite.position.y = -8 + sin(Time.get_ticks_msec() / 120.0) * 1.5
+			sprite.position.y = -11 + sin(Time.get_ticks_msec() / 120.0) * 1.5
 
 func arrive() -> bool:
 	return (cible - position).length() <= 6.0

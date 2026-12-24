@@ -1,8 +1,9 @@
 extends Node2D
 const PixelFactory = preload("res://scripts/pixel_factory.gd")
 
-const LARG := 960
-const HAUT := 540
+const LARG := 1280
+const HAUT := 720
+const ECH := 1.333
 
 var construit := false
 var clients := []
@@ -29,10 +30,10 @@ var couleurs_clients := [
 	Color(0.80, 0.65, 0.20), Color(0.60, 0.35, 0.70), Color(0.20, 0.60, 0.65)
 ]
 
-var POS_PETRIN := Vector2(150, 150)
-var POS_FOUR := Vector2(420, 150)
-var POS_ETAGERE := Vector2(680, 150)
-var POS_PORTE := Vector2(480, 512)
+var POS_PETRIN := Vector2(200, 200)
+var POS_FOUR := Vector2(560, 200)
+var POS_ETAGERE := Vector2(907, 200)
+var POS_PORTE := Vector2(640, 683)
 
 func _ready() -> void:
 	if construit:
@@ -54,41 +55,45 @@ func construire_salle() -> void:
 	var mur := TextureRect.new()
 	mur.texture = PixelFactory.mur()
 	mur.stretch_mode = TextureRect.STRETCH_TILE
-	mur.size = Vector2(LARG, 42)
+	mur.size = Vector2(LARG, 56)
 	mur.z_index = -5
 	add_child(mur)
 	var comptoir := TextureRect.new()
 	comptoir.texture = PixelFactory.comptoir()
 	comptoir.stretch_mode = TextureRect.STRETCH_TILE
-	comptoir.position = Vector2(60, 246)
-	comptoir.size = Vector2(840, 36)
+	comptoir.position = Vector2(80, 328)
+	comptoir.size = Vector2(1120, 48)
 	add_child(comptoir)
 	var porte := Sprite2D.new()
 	porte.texture = PixelFactory.porte()
-	porte.position = POS_PORTE - Vector2(8, 22)
+	porte.scale = Vector2(ECH, ECH)
+	porte.position = POS_PORTE - Vector2(11, 29)
 	add_child(porte)
 	sprite_petrin = Sprite2D.new()
 	sprite_petrin.texture = PixelFactory.petrin()
-	sprite_petrin.position = POS_PETRIN - Vector2(16, 16)
+	sprite_petrin.scale = Vector2(ECH, ECH)
+	sprite_petrin.position = POS_PETRIN
 	add_child(sprite_petrin)
 	sprite_four = Sprite2D.new()
 	sprite_four.texture = PixelFactory.four(false)
-	sprite_four.position = POS_FOUR - Vector2(16, 16)
+	sprite_four.scale = Vector2(ECH, ECH)
+	sprite_four.position = POS_FOUR
 	add_child(sprite_four)
 	sprite_etagere = Sprite2D.new()
 	sprite_etagere.texture = PixelFactory.etagere()
-	sprite_etagere.position = POS_ETAGERE - Vector2(24, 12)
+	sprite_etagere.scale = Vector2(ECH, ECH)
+	sprite_etagere.position = POS_ETAGERE
 	add_child(sprite_etagere)
 	var etiquette := Label.new()
 	etiquette.text = "Fournil"
-	etiquette.position = Vector2(20, 46)
-	etiquette.add_theme_font_size_override("font_size", 22)
+	etiquette.position = Vector2(27, 61)
+	etiquette.add_theme_font_size_override("font_size", 28)
 	etiquette.modulate = Color(0.6, 0.45, 0.3)
 	add_child(etiquette)
 	var etiquette2 := Label.new()
 	etiquette2.text = "Boutique"
-	etiquette2.position = Vector2(20, 300)
-	etiquette2.add_theme_font_size_override("font_size", 22)
+	etiquette2.position = Vector2(27, 400)
+	etiquette2.add_theme_font_size_override("font_size", 28)
 	etiquette2.modulate = Color(0.6, 0.45, 0.3)
 	add_child(etiquette2)
 
@@ -97,50 +102,49 @@ func construire_ui() -> void:
 	add_child(couche_ui)
 	var barre := ColorRect.new()
 	barre.color = Color(0.08, 0.09, 0.12, 0.75)
-	barre.size = Vector2(LARG, 44)
+	barre.size = Vector2(LARG, 58)
 	couche_ui.add_child(barre)
 	label_argent = Label.new()
-	label_argent.position = Vector2(12, 8)
-	label_argent.add_theme_font_size_override("font_size", 24)
+	label_argent.position = Vector2(16, 10)
+	label_argent.add_theme_font_size_override("font_size", 32)
 	couche_ui.add_child(label_argent)
 	label_pain = Label.new()
-	label_pain.position = Vector2(240, 8)
-	label_pain.add_theme_font_size_override("font_size", 24)
+	label_pain.position = Vector2(320, 10)
+	label_pain.add_theme_font_size_override("font_size", 32)
 	couche_ui.add_child(label_pain)
 	label_jour = Label.new()
-	label_jour.position = Vector2(430, 8)
-	label_jour.add_theme_font_size_override("font_size", 24)
+	label_jour.position = Vector2(575, 10)
+	label_jour.add_theme_font_size_override("font_size", 32)
 	couche_ui.add_child(label_jour)
-	barre_jour = ColorRect.new()
-	barre_jour.color = Color(0.95, 0.75, 0.25)
-	barre_jour.position = Vector2(560, 14)
-	barre_jour.size = Vector2(180, 16)
-	couche_ui.add_child(barre_jour)
 	var fond_barre := ColorRect.new()
 	fond_barre.color = Color(0.25, 0.25, 0.3)
-	fond_barre.position = Vector2(560, 14)
-	fond_barre.size = Vector2(180, 16)
+	fond_barre.position = Vector2(750, 18)
+	fond_barre.size = Vector2(240, 22)
 	couche_ui.add_child(fond_barre)
-	couche_ui.move_child(barre_jour, couche_ui.get_child_count() - 1)
+	barre_jour = ColorRect.new()
+	barre_jour.color = Color(0.95, 0.75, 0.25)
+	barre_jour.position = Vector2(750, 18)
+	barre_jour.size = Vector2(240, 22)
+	couche_ui.add_child(barre_jour)
 	var b_magasin := Button.new()
 	b_magasin.text = "Améliorations"
-	b_magasin.position = Vector2(LARG - 480, 6)
-	b_magasin.size = Vector2(150, 34)
-	b_magasin.add_theme_font_size_override("font_size", 18)
+	b_magasin.position = Vector2(LARG - 640, 8)
+	b_magasin.size = Vector2(200, 46)
+	b_magasin.add_theme_font_size_override("font_size", 24)
 	b_magasin.pressed.connect(_on_magasin)
 	couche_ui.add_child(b_magasin)
 	var b_fin := Button.new()
 	b_fin.text = "Fin de journée"
-	b_fin.position = Vector2(LARG - 322, 6)
-	b_fin.size = Vector2(150, 34)
-	b_fin.add_theme_font_size_override("font_size", 18)
+	b_fin.position = Vector2(LARG - 430, 8)
+	b_fin.size = Vector2(200, 46)
+	b_fin.add_theme_font_size_override("font_size", 24)
 	b_fin.pressed.connect(fin_de_journee)
 	couche_ui.add_child(b_fin)
 	var b_village := Button.new()
 	b_village.text = "Voir le village"
-	b_village.position = Vector2(LARG - 164, 6)
-	b_village.size = Vector2(152, 34)
-	b_village.add_theme_font_size_override("font_size", 18)
+	b_village.position = Vector2(LARG - 220, 8)
+	b_village.size = Vector2(208, 46)
+	b_village.add_theme_font_size_override("font_size", 24)
 	b_village.pressed.connect(func(): Game.show_village.emit())
 	couche_ui.add_child(b_village)
 	overlay_nuit = ColorRect.new()
@@ -149,8 +153,8 @@ func construire_ui() -> void:
 	overlay_nuit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	couche_ui.add_child(overlay_nuit)
 	popup_pain = Label.new()
-	popup_pain.add_theme_font_size_override("font_size", 26)
-	popup_pain.position = POS_ETAGERE + Vector2(-20, -40)
+	popup_pain.add_theme_font_size_override("font_size", 34)
+	popup_pain.position = POS_ETAGERE + Vector2(-27, -53)
 	popup_pain.modulate = Color(1, 1, 1, 0)
 	add_child(popup_pain)
 	construire_panneau_magasin()
@@ -168,19 +172,19 @@ func construire_panneau_fin() -> void:
 	panneau_fin.visible = false
 	couche_ui.add_child(panneau_fin)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(420, 0)
+	box.custom_minimum_size = Vector2(560, 0)
 	panneau_fin.add_child(box)
 	label_fin = Label.new()
-	label_fin.add_theme_font_size_override("font_size", 22)
+	label_fin.add_theme_font_size_override("font_size", 28)
 	label_fin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(label_fin)
 	var b := Button.new()
 	b.text = "Jour suivant"
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", 28)
+	b.custom_minimum_size = Vector2(0, 56)
 	b.pressed.connect(_jour_suivant)
 	box.add_child(b)
-	panneau_fin.set_anchors_preset(Control.PRESET_CENTER)
-	panneau_fin.position = Vector2(LARG / 2 - 220, HAUT / 2 - 90)
+	panneau_fin.position = Vector2(LARG / 2 - 290, HAUT / 2 - 120)
 
 func _on_magasin() -> void:
 	panneau_magasin.visible = not panneau_magasin.visible
@@ -232,10 +236,10 @@ func assurer_employes() -> void:
 		boulangers.append(b)
 
 func position_file(i: int) -> Vector2:
-	return Vector2(190 + i * 130, 348)
+	return Vector2(253 + i * 173, 464)
 
 func position_vendeur(i: int) -> Vector2:
-	return Vector2(190 + i * 130, 222)
+	return Vector2(253 + i * 173, 296)
 
 func _rafraichir_hud() -> void:
 	if label_argent:
@@ -250,7 +254,7 @@ func _process(delta: float) -> void:
 		return
 	Game.temps_jour += delta
 	if barre_jour:
-		barre_jour.size.x = 180.0 * (1.0 - Game.percent_jour())
+		barre_jour.size.x = 240.0 * (1.0 - Game.percent_jour())
 	var phase = fposmod(Game.temps_jour / Game.DUREE_JOUR, 1.0)
 	var lum = 0.5 + 0.5 * sin(phase * TAU - PI / 2.0)
 	overlay_nuit.color.a = clampf(1.0 - lum, 0.0, 1.0) * 0.45
@@ -259,7 +263,7 @@ func _process(delta: float) -> void:
 	gerer_boulangers(delta)
 	if popup_pain and popup_pain.modulate.a > 0.0:
 		compteur_popup -= delta
-		popup_pain.position.y -= 30.0 * delta
+		popup_pain.position.y -= 40.0 * delta
 		if compteur_popup <= 0.0:
 			popup_pain.modulate.a = 0.0
 	if Game.temps_jour >= Game.DUREE_JOUR:
@@ -369,7 +373,7 @@ func gerer_boulangers(delta: float) -> void:
 func montrer_popup_pain() -> void:
 	popup_pain.text = "+1 pain !"
 	popup_pain.modulate.a = 1.0
-	popup_pain.position = POS_ETAGERE + Vector2(-20, -40)
+	popup_pain.position = POS_ETAGERE + Vector2(-27, -53)
 	compteur_popup = 1.2
 
 func fin_de_journee() -> void:

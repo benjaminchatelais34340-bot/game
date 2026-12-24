@@ -5,14 +5,14 @@ signal finis
 var boutons := []
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(430, 0)
-	position = Vector2(960 / 2 - 215, 60)
+	custom_minimum_size = Vector2(560, 0)
+	position = Vector2(1280 / 2 - 280, 80)
 	var box := VBoxContainer.new()
 	add_child(box)
 	var titre := Label.new()
 	titre.text = "Améliorations de la boulangerie"
 	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titre.add_theme_font_size_override("font_size", 24)
+	titre.add_theme_font_size_override("font_size", 30)
 	box.add_child(titre)
 	boutons.append(creer_bouton(box, "Four à pain", func(): acheter(Game.cout_four(), func(): Game.four_level += 1), func(): return "Niveau " + str(Game.four_level)))
 	boutons.append(creer_bouton(box, "Machines du fournil", func(): acheter(Game.cout_machine(), func(): Game.machine_level += 1), func(): return "Niveau " + str(Game.machine_level)))
@@ -21,14 +21,16 @@ func _ready() -> void:
 	boutons.append(creer_bouton(box, "Recruter un boulanger", func(): acheter(Game.cout_boulanger(), func(): Game.nb_boulangers += 1), func(): return str(Game.nb_boulangers) + " boulanger(s)"))
 	var fermer := Button.new()
 	fermer.text = "Fermer"
-	fermer.add_theme_font_size_override("font_size", 20)
+	fermer.add_theme_font_size_override("font_size", 26)
+	fermer.custom_minimum_size = Vector2(0, 52)
 	fermer.pressed.connect(func(): finis.emit())
 	box.add_child(fermer)
 	Game.argent_change.connect(rafraichir)
 
 func creer_bouton(box: VBoxContainer, nom: String, achat: Callable, niveau: Callable) -> Button:
 	var b := Button.new()
-	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_font_size_override("font_size", 26)
+	b.custom_minimum_size = Vector2(0, 56)
 	b.pressed.connect(achat)
 	box.add_child(b)
 	b.set_meta("nom", nom)

@@ -1,8 +1,9 @@
 extends Node2D
 const PixelFactory = preload("res://scripts/pixel_factory.gd")
 
-const LARG := 960
-const HAUT := 540
+const LARG := 1280
+const HAUT := 720
+const ECH := 1.333
 
 var batiments := []
 var boulangerie_rect := Rect2()
@@ -39,13 +40,13 @@ func construire_fond() -> void:
 				c = Color(0.42, 0.62, 0.30)
 			img.set_pixel(x, y, c)
 	for x in LARG:
-		for y in range(258, 302):
+		for y in range(344, 403):
 			img.set_pixel(x, y, Color(0.72, 0.62, 0.45))
 	for y in HAUT:
-		for x in range(468, 512):
+		for x in range(624, 683):
 			img.set_pixel(x, y, Color(0.72, 0.62, 0.45))
-	for y in range(150, 258):
-		for x in range(200, 232):
+	for y in range(200, 344):
+		for x in range(266, 310):
 			img.set_pixel(x, y, Color(0.72, 0.62, 0.45))
 	var sprite := Sprite2D.new()
 	sprite.texture = ImageTexture.create_from_image(img)
@@ -54,22 +55,24 @@ func construire_fond() -> void:
 
 func construire_batiments() -> void:
 	var defs := [
-		{"rect": Rect2(60, 90, 120, 100), "nom": "Café", "type": "maison", "toit": Color(0.50, 0.35, 0.20), "mur": Color(0.85, 0.75, 0.55)},
-		{"rect": Rect2(300, 80, 130, 110), "nom": "Forge", "type": "maison", "toit": Color(0.30, 0.30, 0.35), "mur": Color(0.70, 0.62, 0.55)},
-		{"rect": Rect2(60, 340, 130, 110), "nom": "Mairie", "type": "maison", "toit": Color(0.25, 0.35, 0.60), "mur": Color(0.88, 0.85, 0.75)},
-		{"rect": Rect2(300, 350, 130, 100), "nom": "Épicerie", "type": "maison", "toit": Color(0.20, 0.55, 0.35), "mur": Color(0.82, 0.78, 0.62)},
+		{"rect": Rect2(80, 120, 160, 133), "nom": "Café", "toit": Color(0.50, 0.35, 0.20), "mur": Color(0.85, 0.75, 0.55)},
+		{"rect": Rect2(400, 107, 173, 147), "nom": "Forge", "toit": Color(0.30, 0.30, 0.35), "mur": Color(0.70, 0.62, 0.55)},
+		{"rect": Rect2(80, 453, 173, 147), "nom": "Mairie", "toit": Color(0.25, 0.35, 0.60), "mur": Color(0.88, 0.85, 0.75)},
+		{"rect": Rect2(400, 467, 173, 133), "nom": "Épicerie", "toit": Color(0.20, 0.55, 0.35), "mur": Color(0.82, 0.78, 0.62)},
 	]
 	for d in defs:
 		var s := Sprite2D.new()
 		s.texture = PixelFactory.maison("maison_" + d["nom"], d["toit"], d["mur"])
-		s.position = d["rect"].position + Vector2(0, -56 + 10)
+		s.scale = Vector2(ECH, ECH)
+		s.position = d["rect"].position + Vector2(0, -61)
 		s.z_index = 0
 		add_child(s)
 		batiments.append({"rect": d["rect"], "nom": d["nom"], "porte": Vector2(d["rect"].position.x + d["rect"].size.x / 2, d["rect"].position.y + d["rect"].size.y)})
 	var b := Sprite2D.new()
 	b.texture = PixelFactory.boulangerie()
-	boulangerie_rect = Rect2(600, 90, 220, 160)
-	b.position = Vector2(boulangerie_rect.position.x, boulangerie_rect.position.y - 20)
+	b.scale = Vector2(ECH, ECH)
+	boulangerie_rect = Rect2(800, 120, 293, 213)
+	b.position = Vector2(boulangerie_rect.position.x, boulangerie_rect.position.y - 27)
 	b.z_index = 0
 	add_child(b)
 	batiments.append({"rect": boulangerie_rect, "nom": "Boulangerie", "porte": Vector2(boulangerie_rect.position.x + boulangerie_rect.size.x / 2, boulangerie_rect.position.y + boulangerie_rect.size.y), "boulangerie": true})
@@ -79,21 +82,21 @@ func construire_ui() -> void:
 	add_child(couche_ui)
 	var barre := ColorRect.new()
 	barre.color = Color(0.08, 0.09, 0.12, 0.75)
-	barre.size = Vector2(LARG, 44)
+	barre.size = Vector2(LARG, 58)
 	couche_ui.add_child(barre)
 	label_jour = Label.new()
-	label_jour.position = Vector2(12, 8)
-	label_jour.add_theme_font_size_override("font_size", 24)
+	label_jour.position = Vector2(16, 10)
+	label_jour.add_theme_font_size_override("font_size", 32)
 	couche_ui.add_child(label_jour)
 	label_heure = Label.new()
-	label_heure.position = Vector2(220, 8)
-	label_heure.add_theme_font_size_override("font_size", 24)
+	label_heure.position = Vector2(300, 10)
+	label_heure.add_theme_font_size_override("font_size", 32)
 	couche_ui.add_child(label_heure)
 	var bouton := Button.new()
 	bouton.text = "Entrer dans la boulangerie"
-	bouton.position = Vector2(LARG - 330, 6)
-	bouton.size = Vector2(318, 34)
-	bouton.add_theme_font_size_override("font_size", 20)
+	bouton.position = Vector2(LARG - 440, 8)
+	bouton.size = Vector2(424, 46)
+	bouton.add_theme_font_size_override("font_size", 26)
 	bouton.pressed.connect(func(): Game.show_interior.emit())
 	couche_ui.add_child(bouton)
 	overlay_nuit = ColorRect.new()
@@ -134,7 +137,7 @@ func apparaitre_villageois() -> void:
 		3: p = Vector2(LARG + 20, randf() * HAUT)
 	v.position = p
 	var ci := randi() % couleurs_villageois.size()
-	v.initialiser(couleurs_villageois[ci], Vector2(490, 290))
+	v.initialiser(couleurs_villageois[ci], Vector2(653, 387))
 	add_child(v)
 	villageois.append(v)
 	v.cible_batiment(batiments[randi() % batiments.size()])
@@ -165,10 +168,10 @@ func _process(delta: float) -> void:
 				else:
 					v.cible_batiment(batiments[randi() % batiments.size()])
 		else:
-				v.queue_free()
-				villageois.erase(v)
-				if villageois.size() < nb_villageois():
-						apparaitre_villageois()
+			v.queue_free()
+			villageois.erase(v)
+			if villageois.size() < nb_villageois():
+				apparaitre_villageois()
 
 func _unhandled_input(event: InputEvent) -> void:
 	var p := Vector2()
