@@ -162,6 +162,12 @@ static func arbre_sprite(theme = 0, variant = 0):
 			Rect2i(2, 9, 28, 9),
 			Rect2i(5, 17, 22, 7),
 			Rect2i(9, 22, 14, 4)
+		],
+		[
+			Rect2i(8, 1, 16, 7),
+			Rect2i(4, 7, 24, 8),
+			Rect2i(1, 13, 30, 8),
+			Rect2i(7, 20, 18, 5)
 		]
 	]
 	var blocs = variantes[variant % variantes.size()]
@@ -189,7 +195,13 @@ static func arbre_sprite(theme = 0, variant = 0):
 			var y = randi_range(8, 22)
 			if img.get_pixel(x, y).a > 0.0:
 				img.set_pixel(x, y, palette["detail"])
-	return sprite_de_image(img, 4.0)
+	if variant % 4 == 3:
+		for i in 8:
+			var x = randi_range(5, 26)
+			var y = randi_range(6, 21)
+			if img.get_pixel(x, y).a > 0.0:
+				img.set_pixel(x, y, palette["detail"].lerp(Color(1.0, 0.55, 0.75), 0.45))
+	return sprite_de_image(img, 5.0)
 
 static func buisson_sprite(theme = 0, variant = 0):
 	var img = Image.create(24, 20, false, Image.FORMAT_RGBA8)
@@ -199,7 +211,8 @@ static func buisson_sprite(theme = 0, variant = 0):
 	var variantes = [
 		[Rect2i(3, 7, 18, 10), Rect2i(6, 3, 12, 8), Rect2i(1, 11, 22, 6)],
 		[Rect2i(5, 5, 14, 12), Rect2i(8, 1, 8, 8), Rect2i(2, 12, 20, 5)],
-		[Rect2i(1, 9, 22, 8), Rect2i(4, 5, 16, 7), Rect2i(7, 3, 10, 5)]
+		[Rect2i(1, 9, 22, 8), Rect2i(4, 5, 16, 7), Rect2i(7, 3, 10, 5)],
+		[Rect2i(0, 10, 24, 7), Rect2i(3, 6, 18, 8), Rect2i(6, 3, 12, 6)]
 	]
 	var blocs = variantes[variant % variantes.size()]
 	for bloc in blocs:
@@ -216,7 +229,7 @@ static func buisson_sprite(theme = 0, variant = 0):
 		var y = randi_range(5, 13)
 		if img.get_pixel(x, y).a > 0.0:
 			img.set_pixel(x, y, palette["detail"])
-	return sprite_de_image(img, 4.0)
+	return sprite_de_image(img, 5.0)
 
 static func decoration_sprite(kind: String, theme: int):
 	var img = Image.create(16, 16, false, Image.FORMAT_RGBA8)

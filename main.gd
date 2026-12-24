@@ -86,6 +86,7 @@ func _ready():
 		for i in nombre:
 			apparaitre(template, joueur)
 		template.free()
+	creer_pieges(joueur)
 	positionner_sortie()
 	creer_portail()
 	creer_labels()
@@ -98,6 +99,7 @@ func _process(delta):
 	animer_oiseaux(delta)
 	animer_decorations(delta)
 	animer_ambience(delta)
+	animer_pieges()
 	deplacer_pouvoirs(delta)
 	if is_instance_valid(portail):
 		if is_instance_valid(anneau1):
@@ -1410,6 +1412,75 @@ func effet_propulsion(joueur):
 		tween.tween_property(ligne, "modulate:a", 0.0, 0.35)
 	tween.finished.connect(effet.queue_free)
 
+func creer_pieges(joueur):
+	var nombre = mini(maxi(Game.niveau - 1, 0), 6)
+	for i in nombre:
+		var pos = position_libre(joueur)
+		positions_obstacles.append(pos)
+		var piege = Area2D.new()
+		piege.position = pos
+		piege.z_index = 2
+		var shape = CollisionShape2D.new()
+		var circle = CircleShape2D.new()
+		circle.radius = 24.0
+		shape.shape = circle
+		piege.add_child(shape)
+		var type = ["herbe", "pierre", "racine"][i % 3]
+		var palette = PixelArt.palette_theme(theme_index())
+		piege.set_meta("type", type)
+		piege.set_meta("phase", randf() * TAU)
+		piege.set_meta("declenche", false)
+		match type:
+			"herbe":
+				for j in 5:
+					var lame = Line2D.new()
+					var x = -16.0 + j * 8.0
+					lame.add_point(Vector2(x, 12))
+					lame.add_point(Vector2(x + randf_range(-4.0, 4.0), -12.0 - randf_range(0.0, 8.0)))
+					lame.width = 3.0
+					lame.default_color = palette["feuillage"][2]
+					piege.add_child(lame)
+			"pierre":
+				for j in 3:
+					var pic = Polygon2D.new()
+					var x = -16.0 + j * 16.0
+					pic.polygon = PackedVector2Array([Vector2(x - 7, 12), Vector2(x, -14 - j * 3), Vector2(x + 7, 12)])
+					pic.color = palette["detail"].darkened(0.25)
+					piege.add_child(pic)
+			"racine":
+				for j in 3:
+					var racine = Line2D.new()
+					racine.points = PackedVector2Array([Vector2(-20 + j * 8, 12), Vector2(-10 + j * 8, 0), Vector2(-16 + j * 8, -14)])
+					racine.width = 4.0
+					racine.default_color = palette["tronc"]
+					piege.add_child(racine)
+		var anneau = creer_anneau(piege, 24.0, palette["detail"], 2.0)
+		anneau.modulate.a = 0.65
+		piege.body_entered.connect(_on_piege_entered.bind(piege))
+		add_child(piege)
+		piege.add_to_group("pieges")
+
+func _on_piege_entered(corps, piege):
+	if not corps.is_in_group("joueur") or piege.get_meta("declenche", false):
+		return
+	piege.set_meta("declenche", true)
+	corps.ralenti = 1.4
+	corps.velocity *= 0.25
+	effet_impact(piege.position, PixelArt.palette_theme(theme_index())["detail"])
+	var tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(piege, "scale", Vector2(1.4, 1.4), 0.15)
+	tween.tween_property(piege, "modulate:a", 0.0, 0.3)
+	tween.finished.connect(piege.queue_free)
+
+func animer_pieges():
+	for piege in get_tree().get_nodes_in_group("pieges"):
+		if not is_instance_valid(piege) or piege.get_meta("declenche", false):
+			continue
+		var phase = float(piege.get_meta("phase", 0.0))
+		piege.rotation = sin(temps * 3.0 + phase) * 0.08
+		piege.modulate.a = 0.75 + 0.25 * sin(temps * 3.0 + phase)
+
 func positionner_sortie():
 	var sortie = get_tree().get_first_node_in_group("sortie")
 	if sortie != null:
@@ -1590,16 +1661,20 @@ func creer_labels():
 	layer.add_child(label_score)
 	label_vies = Label.new()
 	label_vies.text = "Vies : " + str(Game.vies)
-	label_vies.position = Vector2(240, 34)
+	label_vies.position = Vector2(510, 34)
 	label_vies.add_theme_font_size_override("font_size", 28)
 	label_vies.add_theme_color_override("font_color", palette["feuillage"][3])
 	label_vies.add_to_group("label_vies")
 	layer.add_child(label_vies)
 	label_niveau = Label.new()
-	label_niveau.text = "Parc : " + str(Game.niveau)
-	label_niveau.position = Vector2(430, 34)
-	label_niveau.add_theme_font_size_override("font_size", 28)
-	label_niveau.add_theme_color_override("font_color", palette["feuillage"][3])
+	label_niveau.text = "PARC " + str(Game.niveau)
+	label_niveau.position = Vector2(220, 28)
+	label_niveau.size = Vector2(280, 50)
+	label_niveau.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_niveau.add_theme_font_size_override("font_size", 32)
+	label_niveau.add_theme_color_override("font_color", palette["detail"])
+	label_niveau.add_theme_color_override("font_outline_color", palette["feuillage"][0])
+	label_niveau.add_theme_constant_override("outline_size", 5)
 	layer.add_child(label_niveau)
 	var bouton_pause = Button.new()
 	bouton_pause.text = "II"
@@ -1657,52 +1732,22 @@ func afficher_menu():
 	add_child(menu_layer)
 	var palette = PixelArt.palette_theme(theme_index())
 	var fond = ColorRect.new()
-	fond.color = palette["feuillage"][0].darkened(0.45)
+	fond.color = palette["feuillage"][0].darkened(0.55)
 	fond.size = Vector2(720, 1280)
 	menu_layer.add_child(fond)
-	var bandeau = Panel.new()
-	bandeau.position = Vector2(70, 140)
-	bandeau.size = Vector2(580, 780)
-	var style_menu = StyleBoxFlat.new()
-	style_menu.bg_color = Color(palette["feuillage"][0].r, palette["feuillage"][0].g, palette["feuillage"][0].b, 0.94)
-	style_menu.border_color = palette["detail"]
-	style_menu.border_width_left = 2
-	style_menu.border_width_top = 2
-	style_menu.border_width_right = 2
-	style_menu.border_width_bottom = 2
-	style_menu.corner_radius_top_left = 80
-	style_menu.corner_radius_top_right = 40
-	style_menu.corner_radius_bottom_left = 40
-	style_menu.corner_radius_bottom_right = 80
-	bandeau.add_theme_stylebox_override("panel", style_menu)
-	menu_layer.add_child(bandeau)
-	var colline = Polygon2D.new()
-	colline.polygon = PackedVector2Array([Vector2(0, 940), Vector2(170, 820), Vector2(340, 910), Vector2(520, 800), Vector2(720, 930), Vector2(720, 1280), Vector2(0, 1280)])
-	colline.color = Color(palette["feuillage"][1].r, palette["feuillage"][1].g, palette["feuillage"][1].b, 0.65)
-	menu_layer.add_child(colline)
-	var colline_claire = Polygon2D.new()
-	colline_claire.polygon = PackedVector2Array([Vector2(0, 1040), Vector2(220, 930), Vector2(420, 1030), Vector2(720, 920), Vector2(720, 1280), Vector2(0, 1280)])
-	colline_claire.color = Color(palette["feuillage"][2].r, palette["feuillage"][2].g, palette["feuillage"][2].b, 0.38)
-	menu_layer.add_child(colline_claire)
-	var decoration_menu = Node2D.new()
-	decoration_menu.position = Vector2(360, 500)
-	menu_layer.add_child(decoration_menu)
-	for i in 2:
-		var anneau_menu = creer_anneau(decoration_menu, 115.0 + i * 38.0, Color(palette["detail"].r, palette["detail"].g, palette["detail"].b, 0.22 - i * 0.06), 3.0)
-		anneau_menu.rotation = i * 0.7
-	var titre = Label.new()
-	titre.text = "THE FRENCHY"
-	titre.add_theme_font_size_override("font_size", 64)
-	titre.add_theme_color_override("font_color", palette["detail"])
-	titre.add_theme_color_override("font_outline_color", palette["feuillage"][0])
-	titre.add_theme_constant_override("outline_size", 8)
-	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titre.position = Vector2(0, 220)
-	titre.size = Vector2(720, 90)
-	menu_layer.add_child(titre)
+	var accent = ColorRect.new()
+	accent.color = Color(palette["detail"].r, palette["detail"].g, palette["detail"].b, 0.35)
+	accent.position = Vector2(160, 305)
+	accent.size = Vector2(400, 2)
+	menu_layer.add_child(accent)
+	var logo = Sprite2D.new()
+	logo.texture = load("res://assets/the_frenchy_logo.png") as Texture2D
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	logo.position = Vector2(360, 220)
+	menu_layer.add_child(logo)
 	var sous_titre = Label.new()
-	sous_titre.text = "UNE AVENTURE PIXEL"
-	sous_titre.add_theme_font_size_override("font_size", 24)
+	sous_titre.text = "UNE AVENTURE DE BOULEDOGUE"
+	sous_titre.add_theme_font_size_override("font_size", 22)
 	sous_titre.add_theme_color_override("font_color", palette["feuillage"][3])
 	sous_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sous_titre.position = Vector2(0, 325)
@@ -1711,15 +1756,15 @@ func afficher_menu():
 	menu_chien = creer_chien_menu(menu_layer)
 	menu_chien.position = Vector2(360, 500)
 	var score_label = Label.new()
-	score_label.text = "Meilleur score : " + str(Game.meilleur_score)
-	score_label.add_theme_font_size_override("font_size", 28)
+	score_label.text = "MEILLEUR SCORE  " + str(Game.meilleur_score)
+	score_label.add_theme_font_size_override("font_size", 24)
 	score_label.add_theme_color_override("font_color", palette["feuillage"][3])
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score_label.position = Vector2(0, 650)
 	score_label.size = Vector2(720, 40)
 	menu_layer.add_child(score_label)
 	var bouton = Button.new()
-	bouton.text = "Jouer"
+	bouton.text = "JOUER"
 	bouton.add_theme_font_size_override("font_size", 32)
 	bouton.position = Vector2(240, 730)
 	bouton.size = Vector2(240, 64)
@@ -1727,12 +1772,12 @@ func afficher_menu():
 	bouton.pressed.connect(_on_jouer)
 	menu_layer.add_child(bouton)
 	var indice = Label.new()
-	indice.text = "Touche Échap pendant la partie pour faire une pause"
-	indice.add_theme_font_size_override("font_size", 22)
+	indice.text = "ÉCHAP : PAUSE"
+	indice.add_theme_font_size_override("font_size", 20)
 	indice.add_theme_color_override("font_color", palette["detail"].darkened(0.15))
 	indice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	indice.position = Vector2(60, 850)
-	indice.size = Vector2(600, 60)
+	indice.position = Vector2(0, 850)
+	indice.size = Vector2(720, 40)
 	menu_layer.add_child(indice)
 
 func _on_jouer():

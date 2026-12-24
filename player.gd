@@ -11,6 +11,7 @@ var direction_tactile = Vector2.ZERO
 var tactile_origin = Vector2.ZERO
 var tactile_actif = false
 var boost_timer = 0.0
+var ralenti = 0.0
 var derniere_direction = Vector2.ZERO
 var direction_animation = Vector2.DOWN
 var sprite_anime: Sprite2D
@@ -97,6 +98,8 @@ func actualiser_camera(delta):
 	camera.offset = camera.offset.lerp(offset_cible, clampf(delta * 3.0, 0.0, 1.0))
 
 func _physics_process(delta):
+	if ralenti > 0.0:
+		ralenti = max(ralenti - delta, 0.0)
 	var direction = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if direction == Vector2.ZERO:
 		direction = direction_tactile
@@ -110,7 +113,8 @@ func _physics_process(delta):
 		if not invincible:
 			modulate = Color(0.6, 0.85, 1.0)
 	else:
-		var vitesse_cible = direction * SPEED
+		var multiplicateur = 0.45 if ralenti > 0.0 else 1.0
+		var vitesse_cible = direction * SPEED * multiplicateur
 		var cadence = ACCELERATION if vitesse_cible.length() > 0.1 else DECELERATION
 		velocity = velocity.move_toward(vitesse_cible, cadence * delta)
 		if not invincible:
