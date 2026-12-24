@@ -2,11 +2,11 @@ extends Node2D
 ## LevelController : logique de mission du niveau (atterrissage / crash / score).
 ## Le script flight_model.gd (physique de vol) est sur le nœud Plane lui-même.
 
-const VY_HARD := 150.0   # vitesse verticale au-delà de laquelle on crashe
-const VY_OK := 120.0     # vitesse verticale max pour un atterrissage valide
-const ANGLE_OK := 0.35   # angle max du fuselage par rapport à la piste (rad)
+const VY_HARD: float = 150.0  # vitesse verticale au-delà de laquelle on crashe
+const VY_OK: float = 120.0    # vitesse verticale max pour un atterrissage valide
+const ANGLE_OK: float = 0.35  # angle max du fuselage par rapport à la piste (rad)
 
-@onready var plane: RigidBody2D = $Plane
+@onready var plane: FlightModel = $Plane
 @onready var speed_label: Label = $HUD/SpeedLabel
 @onready var stall_label: Label = $HUD/StallLabel
 @onready var message_label: Label = $HUD/MessageLabel
@@ -21,8 +21,8 @@ func _ready() -> void:
 	stall_label.hide()
 
 func _process(_delta: float) -> void:
-	var speed := plane.linear_velocity.length()
-	var alt := maxi(0, int(ground_top - plane.global_position.y))
+	var speed: float = plane.linear_velocity.length()
+	var alt: int = maxi(0, int(ground_top - plane.global_position.y))
 	speed_label.text = "Vitesse : %d   Alt : %d" % [speed, alt]
 	stall_label.visible = plane.stalled or plane.stall_warning
 
@@ -31,11 +31,11 @@ func _on_plane_body_entered(other: Node) -> void:
 		return
 	finished = true
 	plane.freeze = true
-	var vy := plane.linear_velocity.y
-	var angle := abs(wrapf(plane.rotation, -PI, PI))
+	var vy: float = plane.linear_velocity.y
+	var angle: float = absf(wrapf(plane.rotation, -PI, PI))
 
 	if other.is_in_group("landing_zone") and vy <= VY_OK and angle <= ANGLE_OK:
-		var stars := 1
+		var stars: int = 1
 		if vy <= 45.0 and angle <= 0.12:
 			stars = 3
 		elif vy <= 90.0:

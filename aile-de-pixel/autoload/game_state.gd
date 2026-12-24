@@ -19,6 +19,6 @@ func _add_action(action: String, keycodes: Array) -> void:
 		return
 	InputMap.add_action(action, 0.3)
 	for kc in keycodes:
-		var ev := InputEventKey.new()
+		var ev: InputEventKey = InputEventKey.new()
 		ev.physical_keycode = kc
 		InputMap.action_add_event(action, ev)
